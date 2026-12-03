@@ -38,6 +38,10 @@ const config = {
   appId: (env.VITE_FIREBASE_APP_ID as string | undefined) ?? '1:1083796264809:web:0fdb6bde9fcfcedc02cff8',
 };
 
+/** Client OAuth Web du projet (public), utilisé pour la connexion Google dans le navigateur. */
+export const googleClientId =
+  (env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '1083796264809-228u9djf202oe6o5q0flrqf9851i0p0c.apps.googleusercontent.com';
+
 /** Faux si l'app est compilée sans projet Firebase : comptes et synchro masqués. */
 export const cloudConfigured = Boolean(config.apiKey && config.authDomain && config.projectId && config.appId);
 
