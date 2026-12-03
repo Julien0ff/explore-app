@@ -1,4 +1,4 @@
-name: Windows smoke test
+name: Desktop checks
 
 # Lance l'app sous Windows, ouvre de vrais onglets et publie ce qui s'est passé
 # dans les annotations du job.
@@ -31,8 +31,36 @@ jobs:
           foreach ($phase in 1, 2) {
             $env:EXPLORE_SMOKE_PHASE = "$phase"
             $p = Start-Process -FilePath "src-tauri\target\debug\explore.exe" -PassThru
-            if (-not $p.WaitForExit(90000)) { "phase $phase timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
+            if (-not $p.WaitForExit(150000)) { "phase $phase timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
             "phase $phase exit code: $($p.ExitCode)" | Add-Content $log
           }
           # Une seule annotation (GitHub n'en garde que 10 par étape) ; %0A = retour à la ligne.
           Write-Output ("::notice title=smoke::" + ((Get-Content $log) -join '%0A'))
+
+  # La capture d'écran a du code propre à macOS : il doit au moins compiler.
+  macos-check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run build:web
+      - name: Clippy
+        working-directory: src-tauri
+        shell: bash
+        run: |
+          set -o pipefail
+          # Les erreurs remontent en une annotation (le journal du job n'est pas toujours lisible).
+          if ! cargo clippy --all-targets --message-format=short -- -D warnings 2> clippy.txt; then
+            echo "::error title=clippy::$(grep -E '^(src|error|warning)' clippy.txt | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi

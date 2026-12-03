@@ -1,4 +1,4 @@
-import { native } from '../native';
+import { capture, native } from '../native';
 import { useLibrary } from '../store/library';
 import { useSettings, type ActionId } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -25,7 +25,35 @@ export const ACTION_LABELS: Record<ActionId, [string, string]> = {
   restoreSession: ['Restaurer la dernière session', 'Restore last session'],
   pictureInPicture: ['Vidéo en incrustation', 'Picture in picture'],
   toggleSidebar: ['Afficher ou masquer la barre latérale', 'Toggle sidebar'],
+  screenshot: ["Capture d'écran", 'Screenshot'],
 };
+
+/** Capture l'onglet actif (zone visible ou page entière) et ouvre l'aperçu. */
+export async function takeScreenshot(full: boolean, t: T) {
+  const tabs = useTabs.getState();
+  const ui = useUi.getState();
+  const tab = tabs.tabs.find((x) => x.id === tabs.activeId);
+  if (!tab?.native || isInternal(tab.url)) {
+    ui.notify(t('Ouvrez une page web pour la capturer', 'Open a web page to capture it'));
+    return;
+  }
+  try {
+    // Capture avant d'ouvrir l'aperçu : le dialogue masque la page.
+    const png = await capture.take(tab.id, full);
+    const view = new DataView(png.buffer, png.byteOffset);
+    ui.setCapture({
+      png,
+      url: URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' })),
+      width: view.getUint32(16),
+      height: view.getUint32(20),
+      full,
+      title: tab.title || tab.url,
+    });
+    ui.openDialog('capture');
+  } catch (e) {
+    ui.notify(t(`Capture impossible : ${String(e)}`, `Screenshot failed: ${String(e)}`));
+  }
+}
 
 export function focusAddressBar() {
   window.dispatchEvent(new Event('explore:focus-url'));
@@ -93,6 +121,9 @@ export function runAction(id: ActionId, t: T) {
     }
     case 'pictureInPicture':
       if (active?.native) void native.tabs.action(active.id, { type: 'pictureInPicture' });
+      break;
+    case 'screenshot':
+      void takeScreenshot(false, t);
       break;
     case 'toggleSidebar': {
       const s = useSettings.getState();

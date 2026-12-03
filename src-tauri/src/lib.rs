@@ -1,3 +1,4 @@
+mod capture;
 mod presence;
 mod proxy;
 mod search;
@@ -47,6 +48,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -107,6 +109,10 @@ pub fn run() {
             tabs::tab_url,
             tabs::tabs_layout,
             tabs::tab_action,
+            capture::tab_capture,
+            capture::capture_copy,
+            capture::capture_save,
+            capture::capture_reveal,
             tabs::clear_browsing_data,
             shield::shield_info,
             shield::shield_set_enabled,

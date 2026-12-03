@@ -28,6 +28,10 @@ impl Tabs {
     pub fn new(proxy: Url) -> Self {
         Self { tabs: Mutex::new(HashMap::new()), proxy }
     }
+
+    pub fn webview(&self, id: &str) -> Option<Webview> {
+        self.tabs.lock().get(id).map(|t| t.webview.clone())
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -60,7 +64,7 @@ struct DownloadPayload {
 const SHORTCUT_BRIDGE: &str = r#"
 (() => {
   const keys = new Set(['t','w','l','k','n','d','h','j','r','1','2','3','4','5','6','7','8','9','tab']);
-  const shiftKeys = new Set(['t','p','r','e','tab','b','s']);
+  const shiftKeys = new Set(['t','p','r','e','tab','b','s','x']);
   addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
@@ -205,7 +209,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         }
         #[cfg(target_os = "macos")]
         {
-            builder = builder.data_store_identifier(*b"explore-web-prof");
+            builder = builder.profile_identifier(*b"explore-web-prof");
         }
     }
 

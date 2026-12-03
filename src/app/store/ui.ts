@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 
 export type SidePanel = 'downloads' | 'shield' | 'menu' | null;
-export type Dialog = 'auth' | 'onboarding' | null;
+export type Dialog = 'auth' | 'onboarding' | 'capture' | null;
+
+/** Dernière capture d'écran d'un onglet, affichée dans la fenêtre d'aperçu. */
+export type Capture = { png: Uint8Array; url: string; width: number; height: number; full: boolean; title: string };
 
 export type Confirm = {
   title: string;
@@ -24,6 +27,8 @@ type UiStore = {
   pushDown: number;
   toast: { text: string; key: number } | null;
   findOpen: boolean;
+  capture: Capture | null;
+  setCapture: (c: Capture | null) => void;
   togglePanel: (p: Exclude<SidePanel, null>) => void;
   setPanel: (p: SidePanel) => void;
   openDialog: (d: Dialog, authMode?: UiStore['authMode']) => void;
@@ -46,6 +51,12 @@ export const useUi = create<UiStore>()((set) => ({
   pushDown: 0,
   toast: null,
   findOpen: false,
+  capture: null,
+  setCapture: (capture) =>
+    set((s) => {
+      if (s.capture && s.capture !== capture) URL.revokeObjectURL(s.capture.url);
+      return { capture };
+    }),
   togglePanel: (p) => set((s) => ({ panel: s.panel === p ? null : p })),
   setPanel: (panel) => set({ panel }),
   openDialog: (dialog, authMode) => set((s) => ({ dialog, authMode: authMode ?? s.authMode })),
