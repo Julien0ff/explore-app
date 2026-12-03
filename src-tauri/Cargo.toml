@@ -39,7 +39,7 @@ base64 = "0.22"
 # Capture d'écran des onglets : API de chaque moteur web.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+windows = { version = "0.62", features = ["Win32_System_Com_StructuredStorage", "Win32_System_Memory"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3.1"
