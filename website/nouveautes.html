@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nouveautés d’Explore</title>
+  <meta name="description" content="Ce qui a changé dans chaque version d’Explore, le navigateur léger." />
+  <link rel="canonical" href="https://explore.thefoxy.me/nouveautes.html" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="apple-touch-icon" href="/assets/icon.png" />
+  <meta name="theme-color" content="#0d1426" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nouveautés d’Explore" />
+  <meta property="og:description" content="Ce qui a changé dans chaque version d’Explore, le navigateur léger." />
+  <meta property="og:url" content="https://explore.thefoxy.me/nouveautes.html" />
+  <meta property="og:image" content="https://explore.thefoxy.me/assets/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Explore, accueil"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#c9d6ee" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/><path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+<path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/><path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+<circle cx="32" cy="32" r="2" fill="#0d1426"/></svg>Explore</a>
+    <nav class="nav-links" aria-label="Navigation principale">
+      <a href="/#fonctionnalites">Fonctionnalités</a>
+      <a href="/#recherche">Explore Recherche</a>
+      <a href="/nouveautes.html" aria-current="page">Nouveautés</a>
+      <a href="/#faq">Questions</a>
+      <a href="https://github.com/Julien0ff/explore-app">GitHub</a>
+    </nav>
+    <a class="btn btn-primary" href="/#telecharger">Télécharger</a>
+  </div>
+</header>
+<main>
+  <div class="page-head">
+    <svg class="graticule" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g>
+<ellipse cx="900" cy="1180" rx="160" ry="900"/><ellipse cx="900" cy="1180" rx="330" ry="900"/><ellipse cx="900" cy="1180" rx="520" ry="900"/>
+<ellipse cx="900" cy="1180" rx="740" ry="900"/><ellipse cx="900" cy="1180" rx="1000" ry="900"/>
+<path d="M-50 420 Q600 300 1250 420"/><path d="M-50 560 Q600 458 1250 560"/><path d="M-50 690 Q600 606 1250 690"/><path d="M-50 810 Q600 744 1250 810"/>
+</g></svg>
+    <div class="wrap">
+      <h1>Nouveautés</h1>
+      <p class="lead">Ce qui change à chaque version. Les fichiers de chaque version sont sur <a href="https://github.com/Julien0ff/explore-app/releases" style="color:var(--blue)">GitHub</a>.</p>
+    </div>
+  </div>
+  <div class="wrap" style="padding-bottom:96px">
+    <article class="release" id="v2-0">
+      <div class="release-meta"><span class="version">Explore 2.0</span><span>En préparation</span><span class="tag">Prochaine version</span></div>
+      <div class="release-body"><p class="lead" style="font-size:18px">Explore est réécrit en Rust avec Tauri, avec une nouvelle interface et une nouvelle identité visuelle.</p><h3>Plus léger</h3><ul><li><strong>Moteur web du système</strong> au lieu de Chromium embarqué : le paquet Linux passe à 4,5 Mo.</li><li><strong>Cœur en Rust</strong> pour les onglets, le bloqueur, le VPN et le coffre des mots de passe.</li></ul><h3>Plus sûr</h3><ul><li><strong>Mots de passe chiffrés</strong> (ChaCha20-Poly1305), clé dans le trousseau du système.</li><li><strong>Bouclier dans tous les onglets</strong> : un proxy local coupe les domaines de publicité et de pistage.</li><li><strong>Latence réelle</strong> des serveurs VPN, mesurée à l’ouverture de la page.</li></ul><h3>Plus clair</h3><ul><li><strong>Nouvelle identité</strong> : logo, bleu nuit, police Schibsted Grotesk.</li><li><strong>Explore Recherche</strong> sort des fonctions expérimentales, avec une fiche Wikipédia à côté des résultats.</li><li><strong>Premier lancement</strong> en quatre étapes : langue, apparence, onglets, recherche et bouclier.</li><li><strong>Nouveaux comptes</strong> : connexion par e-mail, lien de connexion ou Google. Les comptes de la version 1 sont à recréer.</li></ul><h3>Retiré</h3><ul><li>Les extensions Chrome, qui dépendaient de Chromium.</li><li>La capture d’écran de page.</li><li>La connexion avec Discord.</li></ul></div>
+    </article>
+    <article class="release" id="v1-6-3">
+      <div class="release-meta"><span class="version">Explore 1.6.3</span><time>24 mai 2026</time></div>
+      <div class="release-body"><p class="lead" style="font-size:18px">Personnalisation de l’interface et corrections d’ergonomie.</p><ul><li><strong>Boutons de fenêtre</strong> style Mac ou Windows, à gauche ou à droite.</li><li><strong>Barre de favoris</strong> permanente sous la barre d’adresse.</li><li><strong>Notifications intégrées</strong> à la place des alertes système.</li></ul></div>
+    </article>
+    <article class="release" id="v1-6-2">
+      <div class="release-meta"><span class="version">Explore 1.6.2</span><time>24 mai 2026</time></div>
+      <div class="release-body"><p class="lead" style="font-size:18px">Productivité et vie privée.</p><ul><li><strong>Navigation privée</strong> : ni historique ni cookies conservés.</li><li><strong>Raccourcis clavier</strong> personnalisables.</li><li>Améliorations générales de l’interface.</li></ul></div>
+    </article>
+    <article class="release" id="v1-6-1">
+      <div class="release-meta"><span class="version">Explore 1.6.1</span><time>23 mai 2026</time></div>
+      <div class="release-body"><p class="lead" style="font-size:18px">Pages internes refaites et mises à jour intégrées.</p><ul><li><strong>Mises à jour</strong> installées depuis un panneau intégré, sans fenêtre bloquante au démarrage.</li><li><strong>Réglages</strong> réorganisés en deux colonnes, avec une section Accessibilité.</li><li><strong>Historique</strong> groupé par jour avec recherche, <strong>favoris</strong> avec dossiers, <strong>mots de passe</strong> avec copie rapide, page <strong>VPN</strong> avec choix du serveur.</li></ul></div>
+    </article>
+    <article class="release" id="v1-6-0">
+      <div class="release-meta"><span class="version">Explore 1.6.0</span><time>15 avril 2026</time></div>
+      <div class="release-body"><p class="lead" style="font-size:18px">Premiers outils de vie privée.</p><ul><li><strong>Gestionnaire de mots de passe</strong> intégré.</li><li><strong>VPN</strong> activable depuis la barre d’adresse.</li><li><strong>Bloqueur de publicités</strong> et de traqueurs.</li></ul></div>
+    </article>
+    <article class="release" id="v1-5-0">
+      <div class="release-meta"><span class="version">Explore 1.5.0</span><time>20 février 2026</time></div>
+      <div class="release-body"><p class="lead" style="font-size:18px">Nouvelle apparence.</p><ul><li><strong>Onglets verticaux</strong> dans une barre latérale repliable.</li><li><strong>Palette de commandes</strong> (Ctrl+K) pour l’historique, les réglages et les onglets.</li><li>Refonte visuelle complète.</li></ul></div>
+    </article>
+    <article class="release" id="v1-0-0">
+      <div class="release-meta"><span class="version">Explore 1.0.0</span><time>12 décembre 2025</time></div>
+      <div class="release-body"><p class="lead" style="font-size:18px">Première version d’Explore, construite sur Chromium.</p><ul><li>Onglets, favoris avec dossiers, historique et barre de recherche unifiée.</li></ul></div>
+    </article>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#c9d6ee" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/><path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+<path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/><path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+<circle cx="32" cy="32" r="2" fill="#0d1426"/></svg>Explore</a>
+      <p style="margin-top:12px">Logiciel libre sous licence GPL-3.0.</p>
+    </div>
+    <nav aria-label="Liens du pied de page">
+      <a href="/nouveautes.html">Nouveautés</a>
+      <a href="https://github.com/Julien0ff/explore-app">Code source</a>
+      <a href="https://github.com/Julien0ff/explore-app/issues">Signaler un problème</a>
+      <a href="https://discord.gg/sjqwhXahtc">Discord</a>
+      <a href="/legal.html">Confidentialité et conditions</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // La barre du haut prend un filet dès qu'on fait défiler la page.
+  const nav = document.querySelector('.nav');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
+</script>
+</body>
+</html>

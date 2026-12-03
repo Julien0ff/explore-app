@@ -30,7 +30,7 @@ pub fn spawn(enabled: Arc<AtomicBool>) {
                             .assets(activity::Assets::new().large_image("explore_logo").large_text("Explore"))
                             .buttons(vec![
                                 activity::Button::new("Rejoindre le Discord", "https://discord.gg/sjqwhXahtc"),
-                                activity::Button::new("Site web", "https://explore.lunaverse.fr"),
+                                activity::Button::new("Site web", "https://explore.thefoxy.me"),
                             ]);
                         if c.set_activity(act).is_err() {
                             client = None;

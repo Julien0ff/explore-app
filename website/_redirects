@@ -1,0 +1,5 @@
+# Ancien domaine : tout renvoie vers explore.thefoxy.me
+https://explore.lunaverse.fr/* https://explore.thefoxy.me/:splat 301!
+
+# Ancienne adresse du journal des versions
+/changelog.html /nouveautes.html 301

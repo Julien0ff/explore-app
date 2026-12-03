@@ -1,6 +1,6 @@
 # Explore
 
-Navigateur web léger pour Windows, macOS et Linux. L'interface est en React, le reste en Rust avec [Tauri 2](https://tauri.app) : Explore utilise le moteur web du système au lieu d'embarquer Chromium.
+Navigateur web léger pour Windows, macOS et Linux. Site : [explore.thefoxy.me](https://explore.thefoxy.me). L'interface est en React, le reste en Rust avec [Tauri 2](https://tauri.app) : Explore utilise le moteur web du système au lieu d'embarquer Chromium.
 
 | | Explore 1.x (Electron) | Explore 2 (Tauri) |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Navigateur web léger pour Windows, macOS et Linux. L'interface est en React, le
 - Historique, téléchargements, gestionnaire de mots de passe, mode lecture, vidéo en incrustation, recherche dans la page, zoom
 - Explore Recherche : résultats DuckDuckGo sans publicité, images, vidéos, actualités, fiche Wikipédia à côté des résultats
 - Palette de commandes (`Ctrl+K`), raccourcis personnalisables, sessions enregistrables
-- Compte Supabase optionnel : synchronisation de l'historique et des favoris
+- Compte optionnel (Firebase : e-mail, lien de connexion ou Google) : synchronisation de l'historique et des favoris
 - Thèmes clair, sombre ou système, cinq palettes, six couleurs d'accent, interface en français et en anglais
 - Statut Discord désactivable, mises à jour automatiques signées
 
@@ -39,7 +39,7 @@ npm run dev
 
 Variables facultatives, dans un fichier `.env` (voir `.env.example`, jamais commité) :
 
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` : comptes et synchronisation. Sans elles, ces fonctions sont masquées.
+- `VITE_FIREBASE_*` : seulement pour viser un autre projet Firebase. Par défaut, comptes et synchro utilisent l'app « Explore » du projet `lunaverse-88e6c` (Firebase Auth et Firestore). Les règles Firestore sont dans `firebase/firestore.rules` (`firebase deploy --only firestore`) ; elles reprennent aussi celles du site lunaverse.
 - `EXPLORE_FEEDBACK_WEBHOOK` (variable d'environnement au moment de la compilation Rust) : webhook Discord des suggestions.
 
 ### Vérifications
@@ -67,10 +67,10 @@ Les installateurs sont produits dans `src-tauri/target/release/bundle/`. Pour un
 Les artefacts de mise à jour signés ne sont produits qu’en CI (`src-tauri/tauri.release.conf.json`). Avant la première release, générez la clé de signature des mises à jour, puis remplacez `pubkey` dans `src-tauri/tauri.conf.json` par la clé publique :
 
 ```bash
-npm run tauri signer generate -- -w ~/.tauri/explore.key
+npm run tauri signer generate -- -w ~/.tauri/explore.key  # déjà fait : la clé publique est dans tauri.conf.json
 ```
 
-Secrets GitHub attendus : `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `EXPLORE_FEEDBACK_WEBHOOK`.
+Secrets GitHub attendus : `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `EXPLORE_FEEDBACK_WEBHOOK`.
 
 ## Identité visuelle
 
@@ -110,6 +110,7 @@ src-tauri/src/
   auth.rs           Retour de connexion Supabase (port 36963)
   presence.rs       Statut Discord
 src/legacy/         Ancienne interface, utilisée seulement par l'app mobile
+website/            Site explore.thefoxy.me (HTML et CSS statiques, publié sur Netlify)
 ```
 
 L'interface est une webview, chaque onglet en est une autre, superposée à la zone de contenu. L'interface mesure cette zone et appelle `tabs_layout`. Quand un dialogue ou un menu recouvre la page, les onglets sont masqués le temps qu'il reste ouvert. Les pages internes (`explore://…`) sont rendues par l'interface.

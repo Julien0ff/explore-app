@@ -14,6 +14,7 @@ const jobs = [
   ['installer-header.svg', 'installer-header.png', 150, 57],
   ['dmg-background.svg', 'dmg-background.png', 660, 400],
   ['dmg-background.svg', 'dmg-background@2x.png', 1320, 800],
+  ['og.svg', 'og.png', 1200, 630],
   ['splash.svg', 'splash-2732.png', 2732, 2732],
 ];
 (async () => {

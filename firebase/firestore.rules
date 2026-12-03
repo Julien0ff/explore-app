@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Projet Firebase lunaverse-88e6c, partagé avec le site lunaverse.
+// Explore : chaque compte ne voit et ne modifie que son propre dossier users/{uid}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/history/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['url', 'title', 'visitedAt'])
+        && request.resource.data.url is string && request.resource.data.url.size() <= 4096
+        && request.resource.data.title is string && request.resource.data.title.size() <= 1024;
+    }
+    match /users/{uid}/bookmarks/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['url', 'title', 'parentId', 'folder', 'createdAt'])
+        && request.resource.data.url is string && request.resource.data.url.size() <= 4096
+        && request.resource.data.title is string && request.resource.data.title.size() <= 1024;
+    }
+
+    // --- Site lunaverse ---
+    // Avis : lisibles par tous. On peut en publier un nouveau, au bon format,
+    // mais plus personne ne peut modifier ni effacer ceux des autres.
+    match /avis/{avisId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['authorAvatar', 'authorName', 'authorRole', 'content', 'createdAt', 'discordId'])
+        && request.resource.data.keys().hasAll(['authorName', 'content', 'createdAt', 'discordId'])
+        && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 100
+        && request.resource.data.content is string && request.resource.data.content.size() > 0 && request.resource.data.content.size() <= 2000
+        && request.resource.data.discordId is string && request.resource.data.discordId.matches('^[0-9]{15,21}$')
+        && (!('authorRole' in request.resource.data) || (request.resource.data.authorRole is string && request.resource.data.authorRole.size() <= 100))
+        && (!('authorAvatar' in request.resource.data) || (request.resource.data.authorAvatar is string
+            && request.resource.data.authorAvatar.matches('^https://cdn[.]discordapp[.]com/.{1,300}$')))
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > request.time.toMillis() - 600000
+        && request.resource.data.createdAt < request.time.toMillis() + 600000;
+    }
+    // Équipe : lisible par tous, modifiable seulement depuis la console Firebase
+    // (ou un serveur avec le SDK Admin, qui ne passe pas par ces règles).
+    match /team/{document} {
+      allow read: if true;
+    }
+  }
+}
