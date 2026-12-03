@@ -4,6 +4,7 @@ mod proxy;
 mod search;
 mod services;
 mod shield;
+mod smoke;
 mod tabs;
 mod vault;
 
@@ -85,6 +86,7 @@ pub fn run() {
                     let _ = handle.emit("deep-link", url.to_string());
                 }
             });
+            smoke::spawn(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
