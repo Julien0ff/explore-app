@@ -39,6 +39,50 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
   );
 }
 
+/** Miniature de la fenêtre pour chaque position des onglets. */
+function LayoutPicker({ value, onChange, labels, label }: { value: TabPosition; onChange: (v: TabPosition) => void; labels: Record<TabPosition, string>; label: string }) {
+  const tabs = (n: number, vertical: boolean) =>
+    Array.from({ length: n }, (_, i) => (
+      <span key={i} className={`rounded-[2px] ${i === 0 ? 'bg-accent/80' : 'bg-fg/20'} ${vertical ? 'h-1.5 w-full' : 'h-full w-5'}`} />
+    ));
+  return (
+    <div className="grid grid-cols-4 gap-3" role="radiogroup" aria-label={label}>
+      {(['left', 'top', 'right', 'bottom'] as TabPosition[]).map((pos) => {
+        const vertical = pos === 'left' || pos === 'right';
+        const selected = value === pos;
+        return (
+          <button
+            key={pos}
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(pos)}
+            className={`group flex flex-col items-center gap-2 rounded-ctl p-1.5 transition-colors ${selected ? 'text-fg' : 'text-muted hover:text-fg'}`}
+          >
+            <span
+              className={`flex aspect-[16/10] w-full overflow-hidden rounded-[7px] border-2 bg-base transition-[border-color,transform] duration-200 group-active:scale-[0.97] ${
+                selected ? 'border-accent' : 'border-line group-hover:border-line-strong'
+              } ${pos === 'right' ? 'flex-row-reverse' : pos === 'bottom' ? 'flex-col-reverse' : vertical ? 'flex-row' : 'flex-col'}`}
+            >
+              <span
+                className={`flex shrink-0 gap-1 bg-surface p-1 ${vertical ? 'w-[28%] flex-col' : 'h-[18%] flex-row'} ${
+                  pos === 'left' ? 'border-r' : pos === 'right' ? 'border-l' : pos === 'top' ? 'border-b' : 'border-t'
+                } border-line`}
+              >
+                {tabs(vertical ? 4 : 3, vertical)}
+              </span>
+              <span className="flex flex-1 flex-col">
+                <span className="m-1 h-1.5 rounded-full bg-fg/15" />
+                <span className="mx-1 flex-1 rounded-[3px] bg-surface/60" />
+              </span>
+            </span>
+            <span className="text-[12.5px]">{labels[pos]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ShortcutInput({ id }: { id: ActionId }) {
   const t = useT();
   const { shortcuts, language, set } = useSettings();
@@ -172,18 +216,15 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 ))}
               </div>
             </Row>
-            <Row label={t('Position des onglets', 'Tab position')}>
-              <Segmented<TabPosition>
+            <div className="border-b border-line py-3.5">
+              <div className="mb-3 text-fg">{t('Position des onglets', 'Tab position')}</div>
+              <LayoutPicker
                 value={s.tabPosition}
                 onChange={(tabPosition) => s.set({ tabPosition })}
-                options={[
-                  ['left', t('Gauche', 'Left')],
-                  ['top', t('Haut', 'Top')],
-                  ['right', t('Droite', 'Right')],
-                  ['bottom', t('Bas', 'Bottom')],
-                ]}
+                label={t('Position des onglets', 'Tab position')}
+                labels={{ left: t('Gauche', 'Left'), top: t('Haut', 'Top'), right: t('Droite', 'Right'), bottom: t('Bas', 'Bottom') }}
               />
-            </Row>
+            </div>
             <Row label={t('Boutons de fenêtre', 'Window buttons')}>
               <Segmented value={s.windowStyle} onChange={(windowStyle) => s.set({ windowStyle })} options={[['mac', 'macOS'], ['windows', 'Windows']]} />
             </Row>

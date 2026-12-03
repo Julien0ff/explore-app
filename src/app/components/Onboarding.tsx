@@ -224,9 +224,9 @@ function OnboardingFlow() {
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-base" role="dialog" aria-modal aria-label="Explore">
       <Graticule />
-      <header className="relative flex h-11 shrink-0 items-center" data-tauri-drag-region>
+      <header className="relative flex h-11 shrink-0 items-center" data-drag>
         <WindowControls side="start" />
-        <div className="flex-1" data-tauri-drag-region />
+        <div className="flex-1" data-drag />
         <WindowControls side="end" />
       </header>
 

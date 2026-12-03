@@ -91,6 +91,7 @@ export const win = {
   },
   minimize: () => isTauri && win.current().then((w) => w.minimize()),
   toggleMaximize: () => isTauri && win.current().then((w) => w.toggleMaximize()),
+  startDragging: () => isTauri && win.current().then((w) => w.startDragging()),
   close: () => isTauri && win.current().then((w) => w.close()),
   setTheme: (theme: 'light' | 'dark' | null) => isTauri && win.current().then((w) => w.setTheme(theme)),
 };
