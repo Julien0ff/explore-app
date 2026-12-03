@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
 import { clsx } from 'clsx';

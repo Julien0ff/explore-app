@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { 
   Shield, BookOpen, Globe, Settings, User, LogOut, 
   Moon, Sun, History, Lock, Sparkles 

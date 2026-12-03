@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { Logo } from './Logo';
 import { IncognitoIcon } from './IncognitoIcon';

@@ -1,6 +1,7 @@
 {
   "name": "explore-browser",
   "private": true,
+  "type": "module",
   "version": "2.0.0",
   "description": "Explore — navigateur web léger",
   "author": "Foxy",
@@ -38,6 +39,7 @@
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "tailwind-merge": "^3.7.3",
     "zustand": "^5.0.8"
   },
   "devDependencies": {

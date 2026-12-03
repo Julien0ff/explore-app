@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 // Ancienne interface, utilisée uniquement par l'app mobile Capacitor
 // en attendant son portage (voir README, « Mobile »). Ne pas faire évoluer.
 import { StrictMode } from 'react';

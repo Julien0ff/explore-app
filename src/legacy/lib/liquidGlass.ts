@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import React from 'react';
 
 export type LiquidGlassEffect = 'clear' | 'regular' | 'none';

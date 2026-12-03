@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 export interface ExploreTheme {
   id: string;
   name: string;

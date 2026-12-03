@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Plus, 

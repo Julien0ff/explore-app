@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 /**
  * LiquidGlass — CSS-based glassmorphism inspired by iOS 26 liquid glass.
  *
