@@ -365,7 +365,9 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
         )}
 
         {!loading && !state.error && !!data?.length && (
-          <p className="mt-12 text-faint">{t('Résultats fournis par DuckDuckGo.', 'Results provided by DuckDuckGo.')}</p>
+          <p className="mt-12 text-faint">
+            {kind === 'images' ? t('Images fournies par Bing.', 'Images provided by Bing.') : t('Résultats fournis par DuckDuckGo.', 'Results provided by DuckDuckGo.')}
+          </p>
         )}
       </main>
     </div>

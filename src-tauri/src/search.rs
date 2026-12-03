@@ -1,4 +1,4 @@
-//! Recherche Explore (DuckDuckGo) et suggestions de la barre d'adresse.
+//! Recherche Explore (DuckDuckGo, Bing pour les images) et suggestions de la barre d'adresse.
 
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -10,6 +10,11 @@ static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
         .timeout(Duration::from_secs(10))
         .build()
         .expect("client HTTP")
+});
+
+/// Vignette d'image de Bing : sa taille affichée et ses données (JSON échappé en HTML).
+static BING_TILE: LazyLock<regex_lite::Regex> = LazyLock::new(|| {
+    regex_lite::Regex::new(r#"class="iusc"[^>]*?height:(\d+)px;width:(\d+)px[^>]*?\bm="([^"]+)""#).expect("regex")
 });
 
 static VQD: LazyLock<regex_lite::Regex> =
@@ -40,6 +45,43 @@ fn is_challenge(html: &str) -> bool {
     html.contains("anomaly-modal") || html.contains("challenge-form")
 }
 
+/// Images : DuckDuckGo exige désormais une vérification anti-robot pour i.js, on passe par Bing.
+async fn images(query: &str) -> Option<Vec<Value>> {
+    let html = HTTP
+        .get("https://www.bing.com/images/async")
+        .query(&[("q", query), ("first", "1"), ("count", "50"), ("mmasync", "1")])
+        .send()
+        .await
+        .ok()?
+        .text()
+        .await
+        .ok()?;
+    Some(parse_bing_images(&html))
+}
+
+fn unescape_html(s: &str) -> String {
+    s.replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+fn parse_bing_images(html: &str) -> Vec<Value> {
+    BING_TILE
+        .captures_iter(html)
+        .filter_map(|c| {
+            let m: Value = serde_json::from_str(&unescape_html(&c[3])).ok()?;
+            let image = m.get("murl")?.as_str()?;
+            let page = m.get("purl")?.as_str()?;
+            Some(serde_json::json!({
+                "image": image,
+                "thumbnail": m.get("turl").and_then(Value::as_str).unwrap_or(image),
+                "title": m.get("t").and_then(Value::as_str).unwrap_or_default(),
+                "url": page,
+                "width": c[2].parse::<u32>().ok(),
+                "height": c[1].parse::<u32>().ok(),
+            }))
+        })
+        .collect()
+}
+
 #[derive(serde::Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 pub enum Vertical {
@@ -56,6 +98,9 @@ pub async fn search_vertical(query: String, kind: Vertical, region: Option<Strin
 }
 
 async fn vertical(query: &str, kind: Vertical, region: &str) -> Option<Vec<Value>> {
+    if let Vertical::Images = kind {
+        return images(query).await;
+    }
     let page = HTTP
         .get("https://duckduckgo.com/")
         .query(&[("q", query)])
@@ -195,5 +240,16 @@ mod tests {
         let a = parse_answer(&full).unwrap();
         assert_eq!(a.image.as_deref(), Some("https://duckduckgo.com/i/abc.png"));
         assert_eq!(a.heading, "Boussole");
+    }
+
+    #[test]
+    fn reads_bing_image_tiles() {
+        let html = r##"<a class="iusc" style="height:180px;width:132px" m="{&quot;purl&quot;:&quot;https://ex.com/p&quot;,&quot;murl&quot;:&quot;https://ex.com/a.jpg&quot;,&quot;turl&quot;:&quot;https://tse.mm.bing.net/th?id=1&amp;pid=15&quot;,&quot;t&quot;:&quot;Un chat&quot;}" href="x">"##;
+        let r = parse_bing_images(html);
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0]["image"], "https://ex.com/a.jpg");
+        assert_eq!(r[0]["thumbnail"], "https://tse.mm.bing.net/th?id=1&pid=15");
+        assert_eq!(r[0]["width"], 132);
+        assert_eq!(r[0]["title"], "Un chat");
     }
 }

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { native } from '../native';
 import { isInternal, NEW_TAB, resolveInput, uid } from '../lib/url';
 import { useSettings } from './settings';
+import { useUi } from './ui';
 
 export type Tab = {
   id: string;
@@ -149,9 +150,20 @@ export const useTabs = create<TabsStore>()((set, get) => ({
       return;
     }
     get().patch(id, { url, loading: true, reader: false, title: tab.url === url ? tab.title : '' });
-    const request = tab.native ? native.tabs.navigate(id, url) : native.tabs.open(id, url, tab.isPrivate);
-    if (!tab.native) get().patch(id, { native: true });
-    request.catch(() => get().patch(id, { loading: false }));
+    // La webview n'existe qu'une fois tab_open réussi : en cas d'échec on revient à « pas de webview »
+    // pour que l'essai suivant la recrée, et l'erreur s'affiche au lieu d'un onglet muet.
+    const open = () => {
+      get().patch(id, { native: true });
+      return native.tabs.open(id, url, tab.isPrivate).catch((e: unknown) => {
+        get().patch(id, { native: false });
+        throw e;
+      });
+    };
+    const request = tab.native ? native.tabs.navigate(id, url).catch(open) : open();
+    request.catch((e: unknown) => {
+      get().patch(id, { loading: false });
+      useUi.getState().notify(`Impossible d’ouvrir la page : ${e instanceof Error ? e.message : String(e)}`);
+    });
   },
 
   patch(id, patch) {
