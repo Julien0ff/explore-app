@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Clock, Lock, LockOpen, Search, Star } from 'lucide-react';
+import { BookmarkSimple, Clock, LockSimple, LockSimpleOpen, MagnifyingGlass, Star } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
@@ -113,13 +113,13 @@ export function AddressBar() {
           className="flex size-5 shrink-0 items-center justify-center text-muted hover:text-fg"
         >
           {editing ? (
-            <Search size={14} />
+            <MagnifyingGlass size={14} />
           ) : internal ? (
             <Compass size={15} />
           ) : display.secure ? (
-            <Lock size={13} />
+            <LockSimple size={13} />
           ) : (
-            <LockOpen size={13} className="text-danger" />
+            <LockSimpleOpen size={13} className="text-danger" />
           )}
         </button>
 
@@ -198,9 +198,9 @@ export function AddressBar() {
             >
               <span className="flex w-4 justify-center text-faint">
                 {s.kind === 'search' ? (
-                  <Search size={13} />
+                  <MagnifyingGlass size={13} />
                 ) : s.kind === 'bookmark' ? (
-                  <Bookmark size={13} />
+                  <BookmarkSimple size={13} />
                 ) : s.url ? (
                   <Favicon url={s.url} size={14} />
                 ) : (

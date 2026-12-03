@@ -1,30 +1,5 @@
 import { useRef } from 'react';
-import {
-  ArrowDownToLine,
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Bookmark,
-  Code2,
-  Columns2,
-  EllipsisVertical,
-  EyeOff,
-  History,
-  KeyRound,
-  Minus,
-  PanelLeft,
-  PictureInPicture2,
-  Plus,
-  RotateCw,
-  Search,
-  Settings,
-  Shield,
-  ShieldOff,
-  Globe2,
-  X,
-  Save,
-  UserRound,
-} from 'lucide-react';
+import { ArrowClockwise, ArrowLeft, ArrowRight, BookOpenText, BookmarkSimple, ClockCounterClockwise, Code, Columns, DotsThreeVertical, DownloadSimple, EyeSlash, FloppyDisk, GearSix, GlobeHemisphereWest, Key, MagnifyingGlass, Minus, PictureInPicture, Plus, Shield, ShieldSlash, Sidebar, User, X } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
@@ -68,18 +43,18 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
     const r = menuButton.current!.getBoundingClientRect();
     const items: MenuEntry[] = [
       { label: t('Nouvel onglet', 'New tab'), icon: <Plus size={14} />, hint: hint('newTab'), onSelect: () => runAction('newTab', t) },
-      { label: t('Nouvel onglet privé', 'New private tab'), icon: <EyeOff size={14} />, hint: hint('newPrivateTab'), onSelect: () => runAction('newPrivateTab', t) },
+      { label: t('Nouvel onglet privé', 'New private tab'), icon: <EyeSlash size={14} />, hint: hint('newPrivateTab'), onSelect: () => runAction('newPrivateTab', t) },
       'separator',
-      { label: t('Historique', 'History'), icon: <History size={14} />, hint: hint('history'), onSelect: () => tabs.open('explore://history') },
-      { label: t('Favoris', 'Bookmarks'), icon: <Bookmark size={14} />, onSelect: () => tabs.open('explore://bookmarks') },
-      { label: t('Téléchargements', 'Downloads'), icon: <ArrowDownToLine size={14} />, hint: hint('downloads'), onSelect: () => togglePanel('downloads') },
-      { label: t('Mots de passe', 'Passwords'), icon: <KeyRound size={14} />, onSelect: () => tabs.open('explore://passwords') },
-      { label: 'VPN', icon: <Globe2 size={14} />, onSelect: () => tabs.open('explore://vpn') },
+      { label: t('Historique', 'History'), icon: <ClockCounterClockwise size={14} />, hint: hint('history'), onSelect: () => tabs.open('explore://history') },
+      { label: t('Favoris', 'Bookmarks'), icon: <BookmarkSimple size={14} />, onSelect: () => tabs.open('explore://bookmarks') },
+      { label: t('Téléchargements', 'Downloads'), icon: <DownloadSimple size={14} />, hint: hint('downloads'), onSelect: () => togglePanel('downloads') },
+      { label: t('Mots de passe', 'Passwords'), icon: <Key size={14} />, onSelect: () => tabs.open('explore://passwords') },
+      { label: 'VPN', icon: <GlobeHemisphereWest size={14} />, onSelect: () => tabs.open('explore://vpn') },
       'separator',
-      { label: t('Rechercher dans la page', 'Find in page'), icon: <Search size={14} />, disabled: !web, onSelect: () => setFind(true) },
+      { label: t('Rechercher dans la page', 'Find in page'), icon: <MagnifyingGlass size={14} />, disabled: !web, onSelect: () => setFind(true) },
       {
         label: tab.reader ? t('Quitter le mode lecture', 'Exit reader view') : t('Mode lecture', 'Reader view'),
-        icon: <BookOpen size={14} />,
+        icon: <BookOpenText size={14} />,
         disabled: !web,
         onSelect: () => {
           if (tab.reader) void native.tabs.action(tab.id, { type: 'reload' });
@@ -87,17 +62,17 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
           tabs.patch(tab.id, { reader: !tab.reader });
         },
       },
-      { label: t('Vidéo en incrustation', 'Picture in picture'), icon: <PictureInPicture2 size={14} />, disabled: !web, hint: hint('pictureInPicture'), onSelect: () => runAction('pictureInPicture', t) },
+      { label: t('Vidéo en incrustation', 'Picture in picture'), icon: <PictureInPicture size={14} />, disabled: !web, hint: hint('pictureInPicture'), onSelect: () => runAction('pictureInPicture', t) },
       ...(settings.labs.splitView
-        ? [{ label: tab.splitWith ? t("Quitter l'écran partagé", 'Exit split view') : t('Écran partagé', 'Split view'), icon: <Columns2 size={14} />, onSelect: () => (tab.splitWith ? tabs.unsplit(tab.id) : tabs.split('row')) }]
+        ? [{ label: tab.splitWith ? t("Quitter l'écran partagé", 'Exit split view') : t('Écran partagé', 'Split view'), icon: <Columns size={14} />, onSelect: () => (tab.splitWith ? tabs.unsplit(tab.id) : tabs.split('row')) }]
         : []),
-      { label: t('Enregistrer la session', 'Save session'), icon: <Save size={14} />, hint: hint('saveSession'), onSelect: () => runAction('saveSession', t) },
-      { label: t('Outils de développement', 'Developer tools'), icon: <Code2 size={14} />, disabled: !web, onSelect: () => void native.tabs.action(tab.id, { type: 'devtools' }) },
+      { label: t('Enregistrer la session', 'Save session'), icon: <FloppyDisk size={14} />, hint: hint('saveSession'), onSelect: () => runAction('saveSession', t) },
+      { label: t('Outils de développement', 'Developer tools'), icon: <Code size={14} />, disabled: !web, onSelect: () => void native.tabs.action(tab.id, { type: 'devtools' }) },
       'separator',
       ...(cloudConfigured
-        ? [{ label: account ? account.name : t('Se connecter', 'Sign in'), icon: <UserRound size={14} />, onSelect: () => (account ? tabs.open('explore://settings?section=account') : openDialog('auth', 'login')) }]
+        ? [{ label: account ? account.name : t('Se connecter', 'Sign in'), icon: <User size={14} />, onSelect: () => (account ? tabs.open('explore://settings?section=account') : openDialog('auth', 'login')) }]
         : []),
-      { label: t('Réglages', 'Settings'), icon: <Settings size={14} />, onSelect: () => tabs.open('explore://settings') },
+      { label: t('Réglages', 'Settings'), icon: <GearSix size={14} />, onSelect: () => tabs.open('explore://settings') },
     ];
     menu.open(r.right - 240, r.bottom + 6, items);
   };
@@ -107,7 +82,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
       {controls === 'start' && <WindowControls side="start" />}
       {settings.tabPosition !== 'top' && settings.tabPosition !== 'bottom' && settings.sidebarCollapsed && settings.tabPosition === 'left' && (
         <button className="btn-icon" title={ACTION_LABELS.toggleSidebar[lang === 'fr' ? 0 : 1]} onClick={() => runAction('toggleSidebar', t)}>
-          <PanelLeft size={16} />
+          <Sidebar size={16} />
         </button>
       )}
       <button className="btn-icon" disabled={!web} title={t('Précédent', 'Back')} onClick={() => act('back')}>
@@ -125,7 +100,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
           if (tab.loading) tabs.patch(tab.id, { loading: false });
         }}
       >
-        {tab.loading ? <X size={16} /> : <RotateCw size={15} />}
+        {tab.loading ? <X size={16} /> : <ArrowClockwise size={15} />}
       </button>
 
       <div className="mx-1 flex min-w-0 flex-1 items-center gap-1">
@@ -150,7 +125,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
         title={t('Bouclier anti-pub', 'Ad shield')}
         onClick={() => togglePanel('shield')}
       >
-        {shield.enabled ? <Shield size={15} /> : <ShieldOff size={15} />}
+        {shield.enabled ? <Shield size={15} /> : <ShieldSlash size={15} />}
         {shield.enabled && shield.blocked > 0 && <span className="text-xs tabular-nums">{shield.blocked > 999 ? `${Math.floor(shield.blocked / 1000)}k` : shield.blocked}</span>}
       </button>
       <button
@@ -158,11 +133,11 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
         title={t('Téléchargements', 'Downloads')}
         onClick={() => togglePanel('downloads')}
       >
-        <ArrowDownToLine size={16} />
+        <DownloadSimple size={16} />
         {active && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent" />}
       </button>
       <button ref={menuButton} className="btn-icon" title={t('Menu', 'Menu')} onClick={openMenu}>
-        <EllipsisVertical size={16} />
+        <DotsThreeVertical size={16} />
       </button>
       {controls === 'end' && (
         <div className="-mr-1 ml-1 h-11">

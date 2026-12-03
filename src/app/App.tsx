@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { EyeOff, Settings as SettingsIcon, PanelLeftClose, PanelRightClose } from 'lucide-react';
+import { EyeSlash, GearSix as SettingsIcon, SidebarSimple } from '@phosphor-icons/react';
 import { useSettings, useT } from './store/settings';
 import { useTabs } from './store/tabs';
 import { useWindowDrag } from './hooks/useWindowDrag';
@@ -55,7 +55,7 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
           title={sidebarCollapsed ? t('Déplier', 'Expand') : t('Replier', 'Collapse')}
           onClick={() => set({ sidebarCollapsed: !sidebarCollapsed })}
         >
-          {side === 'left' ? <PanelLeftClose size={15} className={sidebarCollapsed ? 'rotate-180' : ''} /> : <PanelRightClose size={15} className={sidebarCollapsed ? 'rotate-180' : ''} />}
+          {side === 'left' ? <SidebarSimple size={15} className={sidebarCollapsed ? 'rotate-180' : ''} /> : <SidebarSimple size={15} className={sidebarCollapsed ? 'rotate-180' : ''} />}
         </button>
       </div>
 
@@ -69,7 +69,7 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
           </div>
         )}
         <button className="btn-icon" title={t('Nouvel onglet privé', 'New private tab')} onClick={() => open(NEW_TAB, { isPrivate: true })}>
-          <EyeOff size={15} />
+          <EyeSlash size={15} />
         </button>
         <button className="btn-icon" title={t('Réglages', 'Settings')} onClick={() => open('explore://settings')}>
           <SettingsIcon size={15} />

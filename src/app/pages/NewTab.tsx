@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { MagnifyingGlass, Plus, SlidersHorizontal } from '@phosphor-icons/react';
 import { native, type Weather } from '../native';
 import { useSettings, useT, type Widget } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -165,7 +165,7 @@ export function NewTab({ tabId }: { tabId: string }) {
           }}
           className="flex h-12 items-center gap-3 rounded-panel border border-line bg-surface px-4 focus-within:border-accent"
         >
-          <Search size={17} className="text-faint" />
+          <MagnifyingGlass size={17} className="text-faint" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}

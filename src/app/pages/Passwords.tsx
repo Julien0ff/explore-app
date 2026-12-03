@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, Eye, EyeOff, KeyRound, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { ArrowsClockwise, Copy, Eye, EyeSlash, Key, MagnifyingGlass, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useT } from '../store/settings';
 import { useUi } from '../store/ui';
@@ -79,13 +79,13 @@ export default function PasswordsPage() {
         )}
       </p>
       <label className="mb-5 flex h-9 items-center gap-2 rounded-ctl border border-line bg-surface px-3 focus-within:border-accent">
-        <Search size={14} className="text-faint" />
+        <MagnifyingGlass size={14} className="text-faint" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Rechercher un site ou un identifiant', 'Search site or username')} className="flex-1 bg-transparent outline-none placeholder:text-faint" />
       </label>
 
       {entries === null ? null : shown.length === 0 ? (
         <Empty>
-          <KeyRound size={20} className="mx-auto mb-3 text-faint" />
+          <Key size={20} className="mx-auto mb-3 text-faint" />
           {query ? t('Aucun résultat.', 'No results.') : t('Ajoutez un premier identifiant pour le retrouver ici.', 'Add a first login to find it here.')}
         </Empty>
       ) : (
@@ -103,16 +103,16 @@ export default function PasswordsPage() {
                 <code className="w-44 truncate font-sans text-muted tabular-nums">{visible ? e.password : '•'.repeat(12)}</code>
                 <div className="flex gap-0.5">
                   <button className="btn-icon" title={visible ? t('Masquer', 'Hide') : t('Afficher', 'Show')} onClick={() => setRevealed((s) => { const n = new Set(s); if (visible) n.delete(e.id); else n.add(e.id); return n; })}>
-                    {visible ? <EyeOff size={14} /> : <Eye size={14} />}
+                    {visible ? <EyeSlash size={14} /> : <Eye size={14} />}
                   </button>
                   <button className="btn-icon" title={t("Copier l'identifiant", 'Copy username')} onClick={() => copy(e.username, t('Identifiant', 'Username'))}>
                     <Copy size={14} />
                   </button>
                   <button className="btn-icon" title={t('Copier le mot de passe', 'Copy password')} onClick={() => copy(e.password, t('Mot de passe', 'Password'))}>
-                    <KeyRound size={14} />
+                    <Key size={14} />
                   </button>
                   <button className="btn-icon" title={t('Modifier', 'Edit')} onClick={() => setEditing(e)}>
-                    <Pencil size={14} />
+                    <PencilSimple size={14} />
                   </button>
                   <button
                     className="btn-icon hover:text-danger"
@@ -126,7 +126,7 @@ export default function PasswordsPage() {
                       })
                     }
                   >
-                    <Trash2 size={14} />
+                    <Trash size={14} />
                   </button>
                 </div>
               </li>
@@ -172,10 +172,10 @@ function EntryDialog({ entry, onClose, onSave }: { entry: Entry; onClose: () => 
         <div className="flex gap-2">
           <input className="field" required type={show ? 'text' : 'password'} placeholder={t('Mot de passe', 'Password')} value={draft.password} onChange={(e) => setDraft({ ...draft, password: e.target.value })} />
           <button type="button" className="btn-icon size-8" title={show ? t('Masquer', 'Hide') : t('Afficher', 'Show')} onClick={() => setShow(!show)}>
-            {show ? <EyeOff size={14} /> : <Eye size={14} />}
+            {show ? <EyeSlash size={14} /> : <Eye size={14} />}
           </button>
           <button type="button" className="btn-icon size-8" title={t('Générer', 'Generate')} onClick={() => setDraft({ ...draft, password: generatePassword() })}>
-            <RefreshCw size={14} />
+            <ArrowsClockwise size={14} />
           </button>
         </div>
         <div className="flex items-center gap-2 text-muted">

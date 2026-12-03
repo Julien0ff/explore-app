@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -62,7 +62,7 @@ export default function HistoryPage() {
       }
     >
       <label className="mb-6 flex h-9 items-center gap-2 rounded-ctl border border-line bg-surface px-3 focus-within:border-accent">
-        <Search size={14} className="text-faint" />
+        <MagnifyingGlass size={14} className="text-faint" />
         <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Rechercher dans l'historique", 'Search history')} className="flex-1 bg-transparent outline-none placeholder:text-faint" />
       </label>
 

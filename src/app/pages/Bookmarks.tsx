@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, Folder, FolderPlus, Import, MoreHorizontal, Search } from 'lucide-react';
+import { ArrowSquareIn, CaretRight, DotsThree, Folder, FolderPlus, MagnifyingGlass } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useLibrary, type Bookmark } from '../store/library';
 import { useSettings, useT } from '../store/settings';
@@ -97,7 +97,7 @@ export default function BookmarksPage() {
       actions={
         <>
           <button className="btn" onClick={importFile}>
-            <Import size={14} /> {t('Importer', 'Import')}
+            <ArrowSquareIn size={14} /> {t('Importer', 'Import')}
           </button>
           <button className="btn" onClick={newFolder}>
             <FolderPlus size={14} /> {t('Nouveau dossier', 'New folder')}
@@ -107,7 +107,7 @@ export default function BookmarksPage() {
     >
       <div className="mb-5 flex items-center gap-4">
         <label className="flex h-9 flex-1 items-center gap-2 rounded-ctl border border-line bg-surface px-3 focus-within:border-accent">
-          <Search size={14} className="text-faint" />
+          <MagnifyingGlass size={14} className="text-faint" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Rechercher dans les favoris', 'Search bookmarks')} className="flex-1 bg-transparent outline-none placeholder:text-faint" />
         </label>
         <label className="flex items-center gap-2 text-muted">
@@ -123,7 +123,7 @@ export default function BookmarksPage() {
           </button>
           {path.map((f) => (
             <span key={f.id} className="flex items-center gap-1">
-              <ChevronRight size={13} className="text-faint" />
+              <CaretRight size={13} className="text-faint" />
               <button className="rounded-ctl px-1.5 py-0.5 hover:bg-hover hover:text-fg" onClick={() => setFolder(f.id)}>
                 {f.title}
               </button>
@@ -156,7 +156,7 @@ export default function BookmarksPage() {
                 )}
               </button>
               <button className="btn-icon size-6 opacity-0 group-hover:opacity-100" title={t('Options', 'Options')} onClick={(e) => itemMenu(e, b)}>
-                <MoreHorizontal size={14} />
+                <DotsThree size={14} />
               </button>
             </li>
           ))}
