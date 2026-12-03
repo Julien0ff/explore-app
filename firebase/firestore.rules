@@ -19,12 +19,27 @@ service cloud.firestore {
         && request.resource.data.title is string && request.resource.data.title.size() <= 1024;
     }
 
-    // --- Projet lunaverse : règles existantes, reprises telles quelles. ---
+    // --- Site lunaverse ---
+    // Avis : lisibles par tous. On peut en publier un nouveau, au bon format,
+    // mais plus personne ne peut modifier ni effacer ceux des autres.
     match /avis/{avisId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['authorAvatar', 'authorName', 'authorRole', 'content', 'createdAt', 'discordId'])
+        && request.resource.data.keys().hasAll(['authorName', 'content', 'createdAt', 'discordId'])
+        && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 100
+        && request.resource.data.content is string && request.resource.data.content.size() > 0 && request.resource.data.content.size() <= 2000
+        && request.resource.data.discordId is string && request.resource.data.discordId.matches('^[0-9]{15,21}$')
+        && (!('authorRole' in request.resource.data) || (request.resource.data.authorRole is string && request.resource.data.authorRole.size() <= 100))
+        && (!('authorAvatar' in request.resource.data) || (request.resource.data.authorAvatar is string
+            && request.resource.data.authorAvatar.matches('^https://cdn[.]discordapp[.]com/.{1,300}$')))
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt > request.time.toMillis() - 600000
+        && request.resource.data.createdAt < request.time.toMillis() + 600000;
     }
+    // Équipe : lisible par tous, modifiable seulement depuis la console Firebase
+    // (ou un serveur avec le SDK Admin, qui ne passe pas par ces règles).
     match /team/{document} {
-      allow read, write: if true;
+      allow read: if true;
     }
   }
 }

@@ -19,7 +19,7 @@ Navigateur web léger pour Windows, macOS et Linux. Site : [explore.thefoxy.me](
 - Historique, téléchargements, gestionnaire de mots de passe, mode lecture, vidéo en incrustation, recherche dans la page, zoom
 - Explore Recherche : résultats DuckDuckGo sans publicité, images, vidéos, actualités, fiche Wikipédia à côté des résultats
 - Palette de commandes (`Ctrl+K`), raccourcis personnalisables, sessions enregistrables
-- Compte Supabase optionnel : synchronisation de l'historique et des favoris
+- Compte optionnel (Firebase : e-mail, lien de connexion ou Google) : synchronisation de l'historique et des favoris
 - Thèmes clair, sombre ou système, cinq palettes, six couleurs d'accent, interface en français et en anglais
 - Statut Discord désactivable, mises à jour automatiques signées
 
