@@ -78,14 +78,6 @@ async fn captures(app: &AppHandle) -> String {
         return "capture: aucun onglet de l'interface".into();
     };
     let mut out = Vec::new();
-    #[cfg(windows)]
-    for (method, params) in [
-        ("Browser.getVersion", serde_json::json!({})),
-        ("Page.captureScreenshot", serde_json::json!({ "format": "png", "fromSurface": false })),
-    ] {
-        let r = crate::capture::cdp(&webview, method, params, 8).await;
-        out.push(format!("sonde {method}: {}", r.map(|v| v.to_string().chars().take(80).collect::<String>()).unwrap_or_else(|e| e)));
-    }
     // La même capture sur la webview de l'interface : si elle bloque aussi, c'est l'affichage de la machine.
     #[cfg(windows)]
     if let Some(ui) = app.get_webview("ui") {

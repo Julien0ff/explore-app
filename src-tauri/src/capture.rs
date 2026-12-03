@@ -75,8 +75,8 @@ pub fn capture_reveal(path: String) -> Result<(), String> {
     tauri_plugin_opener::reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
 
-async fn wait(rx: oneshot::Receiver<Result<Vec<u8>, String>>) -> Result<Vec<u8>, String> {
-    tokio::time::timeout(std::time::Duration::from_secs(20), rx)
+async fn wait(rx: oneshot::Receiver<Result<Vec<u8>, String>>, secs: u64) -> Result<Vec<u8>, String> {
+    tokio::time::timeout(std::time::Duration::from_secs(secs), rx)
         .await
         .map_err(|_| "la capture a pris trop de temps".to_string())?
         .map_err(|_| "capture interrompue".to_string())?
@@ -159,7 +159,7 @@ async fn preview(webview: &Webview) -> Result<Vec<u8>, String> {
             }
         })
         .map_err(|e| e.to_string())?;
-    wait(rx).await
+    wait(rx, 10).await
 }
 
 #[cfg(windows)]
@@ -221,7 +221,7 @@ async fn snapshot(webview: &Webview, full: bool) -> Result<Vec<u8>, String> {
             });
         })
         .map_err(|e| e.to_string())?;
-    wait(rx).await
+    wait(rx, 20).await
 }
 
 #[cfg(target_os = "macos")]
@@ -253,5 +253,5 @@ async fn snapshot(webview: &Webview, _full: bool) -> Result<Vec<u8>, String> {
             view.takeSnapshotWithConfiguration_completionHandler(Some(&config), &block);
         })
         .map_err(|e| e.to_string())?;
-    wait(rx).await
+    wait(rx, 20).await
 }
