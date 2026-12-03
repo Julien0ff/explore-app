@@ -1,0 +1,189 @@
+@import "tailwindcss" source(".");
+
+/*
+ * Système visuel d'Explore.
+ * Le chrome s'efface devant les pages : surfaces graphite, filets fins,
+ * un seul accent (laiton par défaut, réglable). Pas d'ombres sauf pour ce
+ * qui flotte réellement (menus, dialogues).
+ */
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Cantarell, Ubuntu, "Noto Sans", sans-serif;
+  --font-serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+
+  --color-base: var(--base);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+
+  --radius-ctl: 6px;
+  --radius-panel: 10px;
+}
+
+:root {
+  --base: #1b1c1f;
+  --surface: #222327;
+  --raised: #2a2b30;
+  --hover: #2f3036;
+  --line: #34363c;
+  --line-strong: #45474e;
+  --fg: #e7e6e2;
+  --muted: #a2a2a6;
+  --faint: #6c6d73;
+  --accent: #c9a24b;
+  --accent-fg: #1b1c1f;
+  --accent-soft: color-mix(in oklab, var(--accent) 16%, transparent);
+  --danger: #e5675f;
+  --ok: #6fbf8a;
+  --shadow-float: 0 8px 28px rgb(0 0 0 / 0.38), 0 0 0 1px var(--line-strong);
+  --ui-scale: 13px;
+
+  color-scheme: dark;
+}
+
+:root[data-mode="light"] {
+  --base: #f4f5f6;
+  --surface: #ffffff;
+  --raised: #eceef0;
+  --hover: #e4e6e9;
+  --line: #dcdfe3;
+  --line-strong: #c7cbd0;
+  --fg: #1d1f22;
+  --muted: #5d6168;
+  --faint: #8d9198;
+  --accent: #8c6a1c;
+  --accent-fg: #ffffff;
+  --danger: #c2413a;
+  --ok: #2f8a50;
+  --shadow-float: 0 10px 30px rgb(20 24 30 / 0.14), 0 0 0 1px var(--line-strong);
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--ui-scale);
+  line-height: 1.45;
+  background: var(--base);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+[contenteditable] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button {
+  cursor: default;
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: var(--radius-ctl);
+}
+
+/* Les champs signalent déjà le focus par leur bordure. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Contrôles de base, partagés partout. */
+@layer components {
+  .btn-icon {
+    @apply inline-flex size-7 shrink-0 items-center justify-center rounded-ctl text-muted transition-colors duration-100 hover:bg-hover hover:text-fg disabled:opacity-35 disabled:hover:bg-transparent;
+  }
+  .btn {
+    @apply inline-flex h-8 items-center gap-2 rounded-ctl border border-line bg-raised px-3 text-fg transition-colors duration-100 hover:border-line-strong hover:bg-hover disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex h-8 items-center gap-2 rounded-ctl bg-accent px-3 font-medium text-accent-fg transition-[filter] duration-100 hover:brightness-110 disabled:opacity-50;
+  }
+  .field {
+    @apply h-8 w-full rounded-ctl border border-line bg-base px-2.5 text-fg outline-none placeholder:text-faint focus:border-accent;
+  }
+  .float {
+    box-shadow: var(--shadow-float);
+    @apply rounded-panel bg-surface;
+  }
+  .menu-item {
+    @apply flex h-8 w-full items-center gap-2.5 rounded-ctl px-2.5 text-left text-fg hover:bg-hover;
+  }
+}
+
+/* L'aiguille de boussole tourne pendant le chargement d'un onglet. */
+@keyframes needle {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.needle-spin {
+  animation: needle 1.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+.pop {
+  animation: pop 120ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .needle-spin,
+  .pop {
+    animation: none;
+  }
+}
+
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+}

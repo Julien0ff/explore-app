@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { SettingsModal } from '../SettingsModal';
 
 interface MobileSettingsPageProps {

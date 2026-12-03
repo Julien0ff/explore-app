@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Layers, Ellipsis, Star, Home

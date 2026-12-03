@@ -1,4 +1,4 @@
-name: Build Cross-Platform Releases
+name: Build desktop releases
 
 on:
   release:
@@ -9,34 +9,52 @@ permissions:
 
 jobs:
   build:
-    name: Build on ${{ matrix.os }}
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # We build on Windows, Linux, and macOS servers
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        include:
+          - { name: Windows, os: windows-latest, args: '' }
+          - { name: Linux, os: ubuntu-22.04, args: '' }
+          - { name: macOS (Apple Silicon), os: macos-latest, args: '--target aarch64-apple-darwin' }
+          - { name: macOS (Intel), os: macos-latest, args: '--target x86_64-apple-darwin' }
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
 
-      - name: Install Dependencies
-        run: npm install
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
-      - name: Fix Mac Icon Size
-        if: runner.os == 'macOS'
-        run: sips -z 512 512 public/icon.png
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
 
-      - name: Build and Publish Release Assets
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        # The `--publish always` flag tells electron-builder to upload the output
-        # to the GitHub release that triggered this workflow.
-        run: npm run build -- --publish always
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signature des mises à jour (générée avec `npm run tauri signer generate`).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Compte et synchro (clé publique Supabase) ; webhook des suggestions, côté Rust.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          EXPLORE_FEEDBACK_WEBHOOK: ${{ secrets.EXPLORE_FEEDBACK_WEBHOOK }}
+        with:
+          releaseId: ${{ github.event.release.id }}
+          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+          includeUpdaterJson: true

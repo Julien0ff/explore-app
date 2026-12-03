@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Download, Star, ExternalLink, Search, PackageOpen, AlertTriangle } from 'lucide-react';

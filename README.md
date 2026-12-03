@@ -1,75 +1,108 @@
-# Explore Browser 🌐
+# Explore
 
-**Explore** est un navigateur web moderne, rapide et sécurisé, conçu pour offrir une expérience utilisateur fluide et personnalisable.
+Navigateur web léger pour Windows, macOS et Linux. L'interface est en React, le reste en Rust avec [Tauri 2](https://tauri.app) : Explore utilise le moteur web du système au lieu d'embarquer Chromium.
 
-## ✨ Fonctionnalités Principales
+| | Explore 1.x (Electron) | Explore 2 (Tauri) |
+| --- | --- | --- |
+| Moteur web | Chromium embarqué | WebView2 (Windows), WebKit (macOS), WebKitGTK (Linux) |
+| Backend | Node.js | Rust |
+| Bloqueur | `@cliqz/adblocker-electron` | Proxy local en Rust, blocage par domaine |
+| Mots de passe | `localStorage` en clair | Chiffrés (ChaCha20-Poly1305), clé dans le trousseau du système |
 
-- **Interface Moderne & Fluide** : Animations soignées avec Framer Motion, design épuré.
-- **Personnalisation Avancée** :
-  - Thèmes (Clair / Sombre / Système)
-  - Couleurs d'accentuation (Bleu, Violet, Vert, Orange, etc.)
-  - Position des onglets (Haut, Bas, Gauche, Droite)
-- **Gestion Intelligente des Onglets** :
-  - Glisser-déposer pour réorganiser
-  - Mode responsive (icônes uniquement quand beaucoup d'onglets)
-- **Sécurité & Vie Privée** :
-  - Bloqueur de publicités intégré
-  - Indicateur de sécurité HTTPS
-  - Gestion des permissions
-- **Outils Intégrés** :
-  - Intégration Discord (Suggestions & Feedback)
-  - Gestionnaire de téléchargements
-  - Historique et Favoris (avec synchronisation Supabase optionnelle)
+## Fonctionnalités
 
-## 🚀 Installation & Développement
+- Onglets verticaux ou horizontaux (gauche, haut, droite, bas), glisser-déposer, onglets privés, réouverture du dernier onglet fermé, écran partagé (expérimental)
+- Barre d'adresse avec suggestions (historique, favoris, moteur de recherche), choix du moteur
+- Bouclier : blocage des domaines de publicité et de pistage dans tous les onglets, liste mise à jour chaque semaine, domaines personnels
+- VPN : routage des onglets via un proxy du pays choisi, avec la latence réelle de chaque serveur
+- Favoris avec dossiers, barre de favoris, import depuis Chrome, Firefox, Edge ou Safari (export HTML)
+- Historique, téléchargements, gestionnaire de mots de passe, mode lecture, vidéo en incrustation, recherche dans la page, zoom
+- Palette de commandes (`Ctrl+K`), raccourcis personnalisables, sessions enregistrables
+- Compte Supabase optionnel : synchronisation de l'historique et des favoris
+- Thèmes clair, sombre ou système, cinq palettes, six couleurs d'accent, interface en français et en anglais
+- Statut Discord désactivable, mises à jour automatiques signées
 
-### Prérequis
+## Développement
 
-- Node.js (v18 ou supérieur)
-- npm ou yarn
+Prérequis : Node.js 22, Rust stable et les [dépendances système de Tauri](https://tauri.app/start/prerequisites/) (sous Linux : `libwebkit2gtk-4.1-dev`, `librsvg2-dev`, `libdbus-1-dev`).
 
-### Installation
+```bash
+npm install
+```
 
-1. Clonez le dépôt :
-   ```bash
-   git clone https://github.com/Julien0ff/explore-app.git
-   cd explore-app
-   ```
+```bash
+npm run dev
+```
 
-2. Installez les dépendances :
-   ```bash
-   npm install
-   ```
+`npm run dev` lance Vite et l'application Tauri avec rechargement à chaud de l'interface.
 
-3. Lancez le mode développement :
-   ```bash
-   npm run dev
-   ```
-   Cela ouvrira la fenêtre Electron avec le rechargement à chaud (HMR).
+Variables facultatives, dans un fichier `.env` (voir `.env.example`, jamais commité) :
 
-### Compilation (Build)
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` : comptes et synchronisation. Sans elles, ces fonctions sont masquées.
+- `EXPLORE_FEEDBACK_WEBHOOK` (variable d'environnement au moment de la compilation Rust) : webhook Discord des suggestions.
 
-Pour créer l'exécutable pour Windows :
+### Vérifications
+
+```bash
+npm test
+```
+
+```bash
+npm run test:rust
+```
+
+```bash
+npx eslint src/app && npx tsc -b
+```
+
+### Compilation
 
 ```bash
 npm run build
 ```
-L'installateur sera généré dans le dossier `dist` (ou configuré dans package.json).
 
-## 🛠 Technologies
+Les installateurs sont produits dans `src-tauri/target/release/bundle/`. Pour une version publiée, la CI (`.github/workflows/build-releases.yml`) compile Windows, Linux et macOS (Intel et Apple Silicon) et joint les fichiers à la release GitHub.
 
-- **Electron** : Framework pour l'application de bureau
-- **React** : Bibliothèque UI
-- **TypeScript** : Typage statique pour la robustesse
-- **Tailwind CSS** : Styles utilitaires
-- **Framer Motion** : Animations fluides
-- **Vite** : Bundler ultra-rapide
+Les artefacts de mise à jour signés ne sont produits qu’en CI (`src-tauri/tauri.release.conf.json`). Avant la première release, générez la clé de signature des mises à jour, puis remplacez `pubkey` dans `src-tauri/tauri.conf.json` par la clé publique :
 
-## 🤝 Contribution
+```bash
+npm run tauri signer generate -- -w ~/.tauri/explore.key
+```
 
-Les contributions sont les bienvenues ! N'hésitez pas à ouvrir une issue ou une pull request pour suggérer des améliorations.
+Secrets GitHub attendus : `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `EXPLORE_FEEDBACK_WEBHOOK`.
 
-## 📄 Licence
+## Architecture
 
-Ce projet est sous licence GNU GPL v3. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
-=======
+```
+src/app/            Interface (React 19, Zustand, Tailwind 4)
+  components/       Barre d'onglets, barre d'adresse, panneaux, dialogues
+  pages/            Pages internes explore:// (nouvel onglet, réglages…)
+  store/            État : onglets, réglages, bibliothèque, interface
+  native.ts         Seul point de contact avec Rust
+src-tauri/src/
+  tabs.rs           Une webview native par onglet, placée par l'interface
+  proxy.rs          Proxy HTTP local par lequel passent les onglets
+  shield.rs         Listes de blocage, VPN, statistiques
+  vault.rs          Coffre des mots de passe
+  search.rs         Recherche Explore (DuckDuckGo) et suggestions
+  auth.rs           Retour de connexion Supabase (port 36963)
+  presence.rs       Statut Discord
+src/legacy/         Ancienne interface, utilisée seulement par l'app mobile
+```
+
+L'interface est une webview, chaque onglet en est une autre, superposée à la zone de contenu. L'interface mesure cette zone et appelle `tabs_layout`. Quand un dialogue ou un menu recouvre la page, les onglets sont masqués le temps qu'il reste ouvert. Les pages internes (`explore://…`) sont rendues par l'interface.
+
+Les onglets n'ont accès à aucune commande Tauri (`capabilities/default.json` ne vise que la webview `ui`). Leurs données (cookies, cache) sont dans un profil séparé : effacer les données de navigation ne touche pas aux réglages.
+
+## Limites connues
+
+- **Extensions Chrome** : non prises en charge. Elles reposaient sur Chromium, que Tauri n'embarque pas.
+- **Bouclier** : le blocage se fait par nom de domaine, comme un bloqueur DNS. Les publicités servies par le site lui-même, et le masquage d'éléments (cosmétique), ne sont pas gérés.
+- **Rendu des sites** : chaque système a son moteur. Un site peut s'afficher différemment sous Linux (WebKitGTK) et sous Windows (WebView2).
+- **macOS** : macOS 14 minimum (nécessaire pour faire passer les onglets par le proxy local).
+- **Données de la version Electron** : réglages, historique et mots de passe stockés par Electron ne sont pas repris automatiquement. Les favoris peuvent être réimportés depuis un export HTML.
+- **Mobile** : l'app Android/iOS reste sous Capacitor avec l'ancienne interface (`src/legacy`). Tauri ne gère pas encore plusieurs webviews par fenêtre sur mobile, ce qu'il faut pour des onglets natifs.
+
+## Licence
+
+GPL-3.0

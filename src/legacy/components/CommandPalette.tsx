@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { useState, useEffect, useRef } from 'react';
 import { Search, Globe, Clock, X, ArrowRight } from 'lucide-react';
 import { clsx } from 'clsx';

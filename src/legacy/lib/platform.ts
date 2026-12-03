@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 /**
  * Platform Detection Utility for Explore Browser
  * Detects whether the app is running on Desktop (Electron), iOS, or Android (Capacitor).

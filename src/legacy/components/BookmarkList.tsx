@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { useState } from 'react';
 import type { Bookmark } from '../types';
 import { Folder, ChevronRight, ChevronDown, Trash2 } from 'lucide-react';

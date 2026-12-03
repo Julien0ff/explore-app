@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 

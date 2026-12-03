@@ -1,0 +1,120 @@
+/**
+ * Pont vers le backend Rust (src-tauri). Toute la communication native passe ici.
+ * Hors Tauri (aperçu dans un navigateur, tests), les appels sont des no-op.
+ */
+import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+
+export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+function call<T>(cmd: string, args?: Record<string, unknown>, fallback?: T): Promise<T> {
+  if (!isTauri) return Promise.resolve(fallback as T);
+  return invoke<T>(cmd, args);
+}
+
+export type TabRect = { id: string; x: number; y: number; width: number; height: number };
+
+export type TabAction =
+  | { type: 'back' | 'forward' | 'reload' | 'stop' | 'focus' | 'devtools' | 'pictureInPicture' }
+  | { type: 'zoom'; level: number }
+  | { type: 'mute'; muted: boolean }
+  | { type: 'reader'; dark: boolean }
+  | { type: 'find'; query: string; backwards: boolean };
+
+export type ShieldInfo = { enabled: boolean; blocked: number; list_size: number; user_domains: string[] };
+export type Weather = { city: string; temperature: number; code: number };
+
+export const native = {
+  tabs: {
+    open: (id: string, url: string, isPrivate: boolean) => call<void>('tab_open', { id, url, private: isPrivate }),
+    navigate: (id: string, url: string) => call<void>('tab_navigate', { id, url }),
+    close: (id: string) => call<void>('tab_close', { id }),
+    url: (id: string) => call<string | null>('tab_url', { id }, null),
+    layout: (visible: TabRect[]) => call<void>('tabs_layout', { visible }),
+    action: (id: string, action: TabAction) => call<void>('tab_action', { id, action }),
+    clearData: () => call<void>('clear_browsing_data'),
+  },
+  shield: {
+    info: () => call<ShieldInfo>('shield_info', undefined, { enabled: true, blocked: 0, list_size: 0, user_domains: [] }),
+    setEnabled: (enabled: boolean) => call<void>('shield_set_enabled', { enabled }),
+    block: (domain: string) => call<void>('shield_block_domain', { domain }),
+    unblock: (domain: string) => call<void>('shield_unblock_domain', { domain }),
+  },
+  vpn: {
+    set: (country: string | null) => call<void>('vpn_set', { country }),
+    ping: () => call<[string, number | null][]>('vpn_ping', undefined, []),
+  },
+  search: {
+    web: (query: string) => call<string | null>('search_web', { query }, null),
+    vertical: <T>(query: string, kind: 'images' | 'videos' | 'news') => call<T[]>('search_vertical', { query, kind }, []),
+    suggest: (query: string) => call<string[]>('search_suggest', { query }, []),
+  },
+  vault: {
+    load: <T>() => call<T[]>('vault_load', undefined, []),
+    save: <T>(entries: T[]) => call<void>('vault_save', { entries }),
+  },
+  weather: () => call<Weather | null>('weather', undefined, null),
+  feedback: (message: string) => call<void>('feedback_send', { message }),
+  authRedirect: () => call<string>('auth_prepare', undefined, `${location.origin}/auth/callback`),
+  presence: (enabled: boolean) => call<void>('presence_set', { enabled }),
+  importBookmarks: () => call<string | null>('import_bookmarks_file', undefined, null),
+
+  async openExternal(url: string) {
+    if (!isTauri) return void window.open(url, '_blank');
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
+    await openUrl(url);
+  },
+  async reveal(path: string) {
+    if (!isTauri) return;
+    const { revealItemInDir } = await import('@tauri-apps/plugin-opener');
+    await revealItemInDir(path);
+  },
+  async openPath(path: string) {
+    if (!isTauri) return;
+    const { openPath } = await import('@tauri-apps/plugin-opener');
+    await openPath(path);
+  },
+  async version() {
+    if (!isTauri) return 'dev';
+    const { getVersion } = await import('@tauri-apps/api/app');
+    return getVersion();
+  },
+};
+
+export const win = {
+  async current() {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    return getCurrentWindow();
+  },
+  minimize: () => isTauri && win.current().then((w) => w.minimize()),
+  toggleMaximize: () => isTauri && win.current().then((w) => w.toggleMaximize()),
+  close: () => isTauri && win.current().then((w) => w.close()),
+  setTheme: (theme: 'light' | 'dark' | null) => isTauri && win.current().then((w) => w.setTheme(theme)),
+};
+
+export type NativeEvents = {
+  'tab:loading': { id: string; url: string };
+  'tab:loaded': { id: string; url: string };
+  'tab:title': { id: string; title: string; url?: string };
+  'tab:internal': { id: string; url: string };
+  'tab:open': { url: string; opener: string };
+  'tab:shortcut': string;
+  download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed' };
+  'shield:stats': number;
+  'auth:callback': string;
+  'deep-link': string;
+};
+
+export function on<K extends keyof NativeEvents>(event: K, handler: (payload: NativeEvents[K]) => void): () => void {
+  if (!isTauri) return () => {};
+  let unlisten: UnlistenFn | undefined;
+  let cancelled = false;
+  listen<NativeEvents[K]>(event, (e) => handler(e.payload)).then((fn) => {
+    if (cancelled) fn();
+    else unlisten = fn;
+  });
+  return () => {
+    cancelled = true;
+    unlisten?.();
+  };
+}

@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import { createClient } from '@supabase/supabase-js';
 import type { Profile, HistoryItem, Bookmark } from '../types';
 

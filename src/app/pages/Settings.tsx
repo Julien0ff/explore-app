@@ -1,0 +1,459 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { isTauri, native } from '../native';
+import { useLibrary } from '../store/library';
+import { ACCENTS, DEFAULT_SHORTCUTS, useSettings, useT, type Accent, type ActionId, type TabPosition } from '../store/settings';
+import { useUi } from '../store/ui';
+import { useShield } from '../hooks/useShield';
+import { ACTION_LABELS } from '../lib/actions';
+import { comboFromEvent, prettyCombo } from '../lib/keys';
+import { SEARCH_ENGINES, type SearchEngine } from '../lib/url';
+import { supabase, supabaseConfigured } from '../lib/supabase';
+import { THEMES } from '../lib/theme';
+import { Switch } from '../components/SidePanel';
+
+type Section = 'general' | 'appearance' | 'shortcuts' | 'privacy' | 'account' | 'labs' | 'about';
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-8 border-b border-line py-3.5 last:border-0">
+      <div className="min-w-0">
+        <div className="text-fg">{label}</div>
+        {hint && <div className="mt-0.5 max-w-[52ch] text-muted">{hint}</div>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function Select<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className="field h-8 w-48 cursor-default">
+      {options.map(([v, l]) => (
+        <option key={v} value={v}>
+          {l}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className="flex rounded-ctl bg-raised p-0.5">
+      {options.map(([v, l]) => (
+        <button key={v} aria-pressed={value === v} onClick={() => onChange(v)} className={`h-7 rounded-[5px] px-3 ${value === v ? 'bg-surface text-fg shadow-sm' : 'text-muted hover:text-fg'}`}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ShortcutInput({ id }: { id: ActionId }) {
+  const t = useT();
+  const { shortcuts, language, set } = useSettings();
+  const [recording, setRecording] = useState(false);
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        onClick={() => setRecording(true)}
+        onBlur={() => setRecording(false)}
+        onKeyDown={(e) => {
+          if (!recording) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === 'Escape') return setRecording(false);
+          const combo = comboFromEvent(e.nativeEvent);
+          if (combo && combo.includes('mod')) {
+            set({ shortcuts: { ...shortcuts, [id]: combo } });
+            setRecording(false);
+          }
+        }}
+        className={`h-8 w-40 rounded-ctl border px-2.5 text-left ${recording ? 'border-accent text-muted' : 'border-line text-fg hover:border-line-strong'}`}
+      >
+        {recording ? t('Appuyez sur Ctrl + touche…', 'Press Ctrl + key…') : prettyCombo(shortcuts[id], language)}
+      </button>
+    </div>
+  );
+}
+
+export default function SettingsPage({ section: initial }: { section: string | null }) {
+  const t = useT();
+  const s = useSettings();
+  const [section, setSection] = useState<Section>((initial as Section) || 'general');
+
+  const sections: [Section, string][] = [
+    ['general', t('Général', 'General')],
+    ['appearance', t('Apparence', 'Appearance')],
+    ['shortcuts', t('Raccourcis', 'Shortcuts')],
+    ['privacy', t('Confidentialité', 'Privacy')],
+    ...(supabaseConfigured ? [['account', t('Compte et synchro', 'Account and sync')] as [Section, string]] : []),
+    ['labs', t('Expérimental', 'Experimental')],
+    ['about', t('À propos', 'About')],
+  ];
+
+  return (
+    <div className="mx-auto flex max-w-4xl gap-10 px-8 pt-10 pb-16">
+      <nav className="w-44 shrink-0" aria-label={t('Sections', 'Sections')}>
+        <h1 className="mb-5 px-2.5 text-[22px] font-semibold tracking-[-0.01em]">{t('Réglages', 'Settings')}</h1>
+        {sections.map(([id, label]) => (
+          <button key={id} onClick={() => setSection(id)} aria-current={section === id} className={`menu-item ${section === id ? 'bg-raised text-fg' : 'text-muted'}`}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      <section className="min-w-0 flex-1 pt-[52px]">
+        {section === 'general' && (
+          <>
+            <Row label={t('Langue', 'Language')}>
+              <Segmented value={s.language} onChange={(language) => s.set({ language })} options={[['fr', 'Français'], ['en', 'English']]} />
+            </Row>
+            <Row label={t('Moteur de recherche', 'Search engine')} hint={t('Utilisé par la barre d’adresse et la page Nouvel onglet.', 'Used by the address bar and the new tab page.')}>
+              <Select
+                label={t('Moteur de recherche', 'Search engine')}
+                value={s.searchEngine}
+                onChange={(searchEngine) => s.set({ searchEngine })}
+                options={(Object.keys(SEARCH_ENGINES) as SearchEngine[]).filter((e) => e !== 'explore' || s.labs.exploreSearch).map((e) => [e, SEARCH_ENGINES[e].name])}
+              />
+            </Row>
+            <Row label={t('Rouvrir les onglets au démarrage', 'Reopen tabs on startup')} hint={t('Les onglets privés ne sont jamais conservés.', 'Private tabs are never kept.')}>
+              <Switch checked={s.restoreTabs} onChange={(restoreTabs) => s.set({ restoreTabs })} label={t('Rouvrir les onglets', 'Reopen tabs')} />
+            </Row>
+            <Row label={t('Mode lecture sombre', 'Dark reader view')}>
+              <Switch checked={s.readerDark} onChange={(readerDark) => s.set({ readerDark })} label={t('Mode lecture sombre', 'Dark reader view')} />
+            </Row>
+          </>
+        )}
+
+        {section === 'appearance' && (
+          <>
+            <Row label={t('Thème', 'Theme')}>
+              <Segmented
+                value={s.themeId ? 'custom' : s.mode}
+                onChange={(mode) => mode !== 'custom' && s.set({ mode, themeId: null })}
+                options={[
+                  ['dark', t('Sombre', 'Dark')],
+                  ['light', t('Clair', 'Light')],
+                  ['system', t('Système', 'System')],
+                  ...(s.themeId ? [['custom', t('Personnalisé', 'Custom')] as ['custom', string]] : []),
+                ]}
+              />
+            </Row>
+            <div className="border-b border-line py-3.5">
+              <div className="mb-3 text-fg">{t('Palettes', 'Palettes')}</div>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2">
+                {THEMES.map((theme) => (
+                  <button
+                    key={theme.id}
+                    aria-pressed={s.themeId === theme.id}
+                    onClick={() => s.set({ themeId: s.themeId === theme.id ? null : theme.id })}
+                    className={`overflow-hidden rounded-panel border text-left ${s.themeId === theme.id ? 'border-accent' : 'border-line hover:border-line-strong'}`}
+                  >
+                    <div className="flex h-12" style={{ background: theme.vars.base }}>
+                      <div className="w-1/3" style={{ background: theme.vars.surface, borderRight: `1px solid ${theme.vars.line}` }} />
+                      <div className="flex flex-1 flex-col justify-center gap-1 px-2">
+                        <div className="h-1.5 w-3/4 rounded-full" style={{ background: theme.vars.fg, opacity: 0.8 }} />
+                        <div className="h-1.5 w-1/2 rounded-full" style={{ background: theme.vars.muted, opacity: 0.6 }} />
+                      </div>
+                    </div>
+                    <div className="px-2.5 py-1.5">{theme.name[s.language]}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Row label={t("Couleur d'accent", 'Accent colour')}>
+              <div className="flex gap-2">
+                {(Object.keys(ACCENTS) as Accent[]).map((a) => (
+                  <button
+                    key={a}
+                    title={ACCENTS[a][s.language]}
+                    aria-pressed={s.accent === a}
+                    onClick={() => s.set({ accent: a })}
+                    className={`size-6 rounded-full ring-offset-2 ring-offset-base ${s.accent === a ? 'ring-2 ring-fg' : ''}`}
+                    style={{ background: ACCENTS[a].dark }}
+                  />
+                ))}
+              </div>
+            </Row>
+            <Row label={t('Position des onglets', 'Tab position')}>
+              <Segmented<TabPosition>
+                value={s.tabPosition}
+                onChange={(tabPosition) => s.set({ tabPosition })}
+                options={[
+                  ['left', t('Gauche', 'Left')],
+                  ['top', t('Haut', 'Top')],
+                  ['right', t('Droite', 'Right')],
+                  ['bottom', t('Bas', 'Bottom')],
+                ]}
+              />
+            </Row>
+            <Row label={t('Boutons de fenêtre', 'Window buttons')}>
+              <Segmented value={s.windowStyle} onChange={(windowStyle) => s.set({ windowStyle })} options={[['mac', 'macOS'], ['windows', 'Windows']]} />
+            </Row>
+            <Row label={t('Barre de favoris', 'Bookmarks bar')}>
+              <Switch checked={s.showBookmarksBar} onChange={(showBookmarksBar) => s.set({ showBookmarksBar })} label={t('Barre de favoris', 'Bookmarks bar')} />
+            </Row>
+            <Row label={t("Taille du texte de l'interface", 'Interface text size')}>
+              <div className="flex items-center gap-3">
+                <input type="range" min={12} max={16} step={0.5} value={s.fontSize} onChange={(e) => s.set({ fontSize: Number(e.target.value) })} className="w-36 accent-[var(--accent)]" />
+                <span className="w-10 text-muted tabular-nums">{s.fontSize}px</span>
+              </div>
+            </Row>
+          </>
+        )}
+
+        {section === 'shortcuts' && (
+          <>
+            {(Object.keys(DEFAULT_SHORTCUTS) as ActionId[]).map((id) => (
+              <Row key={id} label={ACTION_LABELS[id][s.language === 'fr' ? 0 : 1]}>
+                <ShortcutInput id={id} />
+              </Row>
+            ))}
+            <div className="pt-4">
+              <button className="btn" onClick={() => s.set({ shortcuts: DEFAULT_SHORTCUTS })}>
+                {t('Rétablir les raccourcis par défaut', 'Restore default shortcuts')}
+              </button>
+            </div>
+          </>
+        )}
+
+        {section === 'privacy' && <Privacy />}
+        {section === 'account' && <Account />}
+
+        {section === 'labs' && (
+          <>
+            <p className="mb-2 text-muted">{t('Fonctions en cours de finition. Elles peuvent changer ou disparaître.', 'Features still being finished. They may change or go away.')}</p>
+            <Row label={t('Écran partagé', 'Split view')} hint={t('Afficher deux onglets côte à côte (clic droit sur un onglet).', 'Show two tabs side by side (right-click a tab).')}>
+              <Switch checked={s.labs.splitView} onChange={(splitView) => s.set({ labs: { ...s.labs, splitView } })} label={t('Écran partagé', 'Split view')} />
+            </Row>
+            <Row label={t('Recherche Explore', 'Explore Search')} hint={t('Résultats DuckDuckGo affichés directement dans Explore, sans publicité.', 'DuckDuckGo results shown directly in Explore, without ads.')}>
+              <Switch
+                checked={s.labs.exploreSearch}
+                onChange={(exploreSearch) => s.set({ labs: { ...s.labs, exploreSearch }, searchEngine: !exploreSearch && s.searchEngine === 'explore' ? 'google' : s.searchEngine })}
+                label={t('Recherche Explore', 'Explore Search')}
+              />
+            </Row>
+          </>
+        )}
+
+        {section === 'about' && <About />}
+      </section>
+    </div>
+  );
+}
+
+function Privacy() {
+  const t = useT();
+  const s = useSettings();
+  const shield = useShield();
+  const { ask, notify } = useUi();
+  const clearHistory = useLibrary((x) => x.clearHistory);
+  return (
+    <>
+      <Row label={t('Bouclier anti-pub', 'Ad shield')} hint={t(`${shield.list_size.toLocaleString()} domaines de publicité et de pistage bloqués dans tous les onglets.`, `${shield.list_size.toLocaleString()} ad and tracking domains blocked in every tab.`)}>
+        <Switch checked={shield.enabled} onChange={(v) => void shield.setEnabled(v)} label={t('Bouclier', 'Shield')} />
+      </Row>
+      <Row label={t('Statut Discord', 'Discord status')} hint={t('Affiche « En train de naviguer sur Explore » sur votre profil Discord.', 'Shows “Browsing with Explore” on your Discord profile.')}>
+        <Switch checked={s.discordPresence} onChange={(discordPresence) => s.set({ discordPresence })} label={t('Statut Discord', 'Discord status')} />
+      </Row>
+      <Row label={t('Données des sites', 'Site data')} hint={t('Cookies, cache et stockage des sites. Vous serez déconnecté des sites.', 'Cookies, cache and site storage. You will be signed out of websites.')}>
+        <button
+          className="btn"
+          onClick={() =>
+            ask({
+              title: t('Effacer les données des sites ?', 'Clear site data?'),
+              body: t('Vous serez déconnecté de tous les sites. Vos favoris, mots de passe et réglages sont conservés.', 'You will be signed out of all websites. Bookmarks, passwords and settings are kept.'),
+              confirm: t('Effacer les données', 'Clear data'),
+              danger: true,
+              onConfirm: async () => {
+                await native.tabs.clearData();
+                notify(t('Données des sites effacées', 'Site data cleared'));
+              },
+            })
+          }
+        >
+          {t('Effacer…', 'Clear…')}
+        </button>
+      </Row>
+      <Row label={t('Historique', 'History')}>
+        <button
+          className="btn"
+          onClick={() =>
+            ask({
+              title: t("Effacer tout l'historique ?", 'Clear all history?'),
+              confirm: t("Effacer l'historique", 'Clear history'),
+              danger: true,
+              onConfirm: () => {
+                clearHistory();
+                notify(t('Historique effacé', 'History cleared'));
+              },
+            })
+          }
+        >
+          {t('Effacer…', 'Clear…')}
+        </button>
+      </Row>
+    </>
+  );
+}
+
+function Account() {
+  const t = useT();
+  const s = useSettings();
+  const account = useLibrary((x) => x.account);
+  const pull = useLibrary((x) => x.pull);
+  const { openDialog, notify } = useUi();
+  if (!account)
+    return (
+      <div className="py-3.5">
+        <p className="mb-4 max-w-[52ch] text-muted">{t('Connectez-vous pour retrouver votre historique et vos favoris sur tous vos ordinateurs.', 'Sign in to get your history and bookmarks on all your computers.')}</p>
+        <div className="flex gap-2">
+          <button className="btn-primary" onClick={() => openDialog('auth', 'login')}>
+            {t('Se connecter', 'Sign in')}
+          </button>
+          <button className="btn" onClick={() => openDialog('auth', 'signup')}>
+            {t('Créer un compte', 'Create account')}
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <>
+      <Row label={account.name} hint={account.email}>
+        <button className="btn" onClick={() => void supabase.auth.signOut()}>
+          {t('Se déconnecter', 'Sign out')}
+        </button>
+      </Row>
+      <Row label={t('Synchroniser historique et favoris', 'Sync history and bookmarks')}>
+        <Switch checked={s.cloudSync} onChange={(cloudSync) => s.set({ cloudSync })} label={t('Synchronisation', 'Sync')} />
+      </Row>
+      <Row label={t('Récupérer les données du compte', 'Fetch account data')}>
+        <button
+          className="btn"
+          disabled={!s.cloudSync}
+          onClick={async () => {
+            await pull();
+            notify(t('Synchronisé', 'Synced'));
+          }}
+        >
+          {t('Synchroniser', 'Sync now')}
+        </button>
+      </Row>
+      <Row label={t('Mot de passe du compte', 'Account password')}>
+        <button className="btn" onClick={() => openDialog('auth', 'reset')}>
+          {t('Modifier', 'Change')}
+        </button>
+      </Row>
+    </>
+  );
+}
+
+type UpdateState = { phase: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; version?: string; progress?: number; error?: string };
+
+function About() {
+  const t = useT();
+  const notify = useUi((x) => x.notify);
+  const [version, setVersion] = useState('');
+  const [update, setUpdate] = useState<UpdateState>({ phase: 'idle' });
+  const [feedback, setFeedback] = useState('');
+  const [sending, setSending] = useState(false);
+  useEffect(() => void native.version().then(setVersion), []);
+
+  const check = async () => {
+    setUpdate({ phase: 'checking' });
+    try {
+      const { check } = await import('@tauri-apps/plugin-updater');
+      const found = await check();
+      if (!found) return setUpdate({ phase: 'none' });
+      setUpdate({ phase: 'available', version: found.version });
+      return found;
+    } catch (e) {
+      setUpdate({ phase: 'error', error: String(e) });
+    }
+  };
+
+  const install = async () => {
+    const found = await check();
+    if (!found) return;
+    let total = 0;
+    let done = 0;
+    setUpdate({ phase: 'downloading', version: found.version, progress: 0 });
+    await found.downloadAndInstall((ev) => {
+      if (ev.event === 'Started') total = ev.data.contentLength ?? 0;
+      if (ev.event === 'Progress') {
+        done += ev.data.chunkLength;
+        setUpdate({ phase: 'downloading', version: found.version, progress: total ? done / total : 0 });
+      }
+    });
+    setUpdate({ phase: 'ready', version: found.version });
+  };
+
+  const status: Record<UpdateState['phase'], string> = {
+    idle: '',
+    checking: t('Recherche de mises à jour…', 'Checking for updates…'),
+    none: t('Explore est à jour.', 'Explore is up to date.'),
+    available: t(`Version ${update.version} disponible.`, `Version ${update.version} is available.`),
+    downloading: t(`Téléchargement… ${Math.round((update.progress ?? 0) * 100)} %`, `Downloading… ${Math.round((update.progress ?? 0) * 100)}%`),
+    ready: t('Mise à jour installée. Redémarrez pour l’appliquer.', 'Update installed. Restart to apply it.'),
+    error: t(`Vérification impossible : ${update.error}`, `Could not check: ${update.error}`),
+  };
+
+  return (
+    <>
+      <Row label={`Explore ${version}`} hint={status[update.phase] || t('Navigateur léger, construit avec Rust et Tauri.', 'A lightweight browser built with Rust and Tauri.')}>
+        {update.phase === 'available' ? (
+          <button className="btn-primary" onClick={install}>
+            {t('Installer', 'Install')}
+          </button>
+        ) : update.phase === 'ready' ? (
+          <button
+            className="btn-primary"
+            onClick={async () => {
+              const { relaunch } = await import('@tauri-apps/plugin-process');
+              await relaunch();
+            }}
+          >
+            {t('Redémarrer', 'Restart')}
+          </button>
+        ) : (
+          <button className="btn" disabled={!isTauri || update.phase === 'checking' || update.phase === 'downloading'} onClick={check}>
+            {t('Rechercher une mise à jour', 'Check for updates')}
+          </button>
+        )}
+      </Row>
+      <div className="border-b border-line py-3.5">
+        <div className="mb-1 text-fg">{t('Suggérer une idée', 'Suggest an idea')}</div>
+        <div className="mb-3 text-muted">{t('Envoyé à l’équipe sur Discord, sans votre nom.', 'Sent to the team on Discord, without your name.')}</div>
+        <textarea value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={3} maxLength={1800} className="field h-auto resize-y py-2" placeholder={t('Ce qui manque, ce qui gêne…', 'What is missing, what gets in the way…')} />
+        <button
+          className="btn mt-2"
+          disabled={sending || !feedback.trim()}
+          onClick={async () => {
+            setSending(true);
+            try {
+              await native.feedback(feedback);
+              setFeedback('');
+              notify(t('Suggestion envoyée', 'Suggestion sent'));
+            } catch (e) {
+              notify(String(e));
+            } finally {
+              setSending(false);
+            }
+          }}
+        >
+          {t('Envoyer la suggestion', 'Send suggestion')}
+        </button>
+      </div>
+      <Row label={t('Code source', 'Source code')} hint="GPL-3.0">
+        <button className="btn" onClick={() => native.openExternal('https://github.com/Julien0ff/explore-app')}>
+          GitHub
+        </button>
+      </Row>
+      <Row label={t('Communauté', 'Community')}>
+        <button className="btn" onClick={() => native.openExternal('https://discord.gg/sjqwhXahtc')}>
+          Discord
+        </button>
+      </Row>
+    </>
+  );
+}

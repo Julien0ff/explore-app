@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 

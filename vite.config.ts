@@ -1,28 +1,25 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-  ],
-  base: './', // Important for Electron file protocol
+  plugins: [react(), tailwindcss()],
+  base: './',
+  clearScreen: false,
+  envPrefix: ['VITE_', 'TAURI_ENV_'],
   build: {
     outDir: 'dist',
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'framer-motion'],
-          ui: ['lucide-react', 'clsx', 'tailwind-merge'],
-          supabase: ['@supabase/supabase-js']
-        }
-      }
-    }
+    target: 'es2022',
+    chunkSizeWarningLimit: 700,
   },
   server: {
     port: 3002,
     strictPort: true,
+    watch: { ignored: ['**/src-tauri/**'] },
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/app/**/*.test.ts'],
   },
 });

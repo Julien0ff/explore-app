@@ -1,3 +1,4 @@
+// @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
 /**
  * Mobile VPN/Proxy Service for Explore Browser
  * 
