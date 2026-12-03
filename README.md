@@ -39,7 +39,7 @@ npm run dev
 
 Variables facultatives, dans un fichier `.env` (voir `.env.example`, jamais commité) :
 
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` : comptes et synchronisation. Sans elles, ces fonctions sont masquées.
+- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` : comptes et synchronisation (Firebase Auth et Firestore). Sans elles, ces fonctions sont masquées. Les règles Firestore sont dans `firebase/firestore.rules` (`firebase deploy --only firestore`).
 - `EXPLORE_FEEDBACK_WEBHOOK` (variable d'environnement au moment de la compilation Rust) : webhook Discord des suggestions.
 
 ### Vérifications
@@ -70,7 +70,7 @@ Les artefacts de mise à jour signés ne sont produits qu’en CI (`src-tauri/ta
 npm run tauri signer generate -- -w ~/.tauri/explore.key
 ```
 
-Secrets GitHub attendus : `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `EXPLORE_FEEDBACK_WEBHOOK`.
+Secrets GitHub attendus : `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `EXPLORE_FEEDBACK_WEBHOOK`.
 
 ## Identité visuelle
 

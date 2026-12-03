@@ -7,7 +7,8 @@ import { useShield } from '../hooks/useShield';
 import { ACTION_LABELS } from '../lib/actions';
 import { comboFromEvent, prettyCombo } from '../lib/keys';
 import { SEARCH_ENGINES, type SearchEngine } from '../lib/url';
-import { supabase, supabaseConfigured } from '../lib/supabase';
+import { signOut } from 'firebase/auth';
+import { auth, cloudConfigured } from '../lib/cloud';
 import { THEMES } from '../lib/theme';
 import { Switch } from '../components/SidePanel';
 
@@ -87,7 +88,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
     ['appearance', t('Apparence', 'Appearance')],
     ['shortcuts', t('Raccourcis', 'Shortcuts')],
     ['privacy', t('Confidentialité', 'Privacy')],
-    ...(supabaseConfigured ? [['account', t('Compte et synchro', 'Account and sync')] as [Section, string]] : []),
+    ...(cloudConfigured ? [['account', t('Compte et synchro', 'Account and sync')] as [Section, string]] : []),
     ['labs', t('Expérimental', 'Experimental')],
     ['about', t('À propos', 'About')],
   ];
@@ -313,7 +314,7 @@ function Account() {
   return (
     <>
       <Row label={account.name} hint={account.email}>
-        <button className="btn" onClick={() => void supabase.auth.signOut()}>
+        <button className="btn" onClick={() => void signOut(auth)}>
           {t('Se déconnecter', 'Sign out')}
         </button>
       </Row>

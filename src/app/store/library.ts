@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { User } from '@supabase/supabase-js';
-import { supabase, supabaseConfigured } from '../lib/supabase';
+import { cloud, cloudConfigured, type CloudUser } from '../lib/cloud';
 import { isInternal, uid } from '../lib/url';
 import { useSettings } from './settings';
 
@@ -42,14 +41,14 @@ type LibraryStore = {
   trackDownload: (d: Omit<Download, 'startedAt'>) => void;
   clearDownloads: () => void;
 
-  setAccount: (user: User | null) => void;
+  setAccount: (user: CloudUser | null) => void;
   pull: () => Promise<void>;
 };
 
 const HISTORY_LIMIT = 5000;
 const remote = () => {
   const { account } = useLibrary.getState();
-  return account && supabaseConfigured && useSettings.getState().cloudSync ? account : null;
+  return account && cloudConfigured && useSettings.getState().cloudSync ? account : null;
 };
 
 export const useLibrary = create<LibraryStore>()(
@@ -68,7 +67,7 @@ export const useLibrary = create<LibraryStore>()(
         const entry = { id: uid(), url, title: title || url, visitedAt: Date.now() };
         set((s) => ({ history: [entry, ...s.history].slice(0, HISTORY_LIMIT) }));
         const acc = remote();
-        if (acc) void supabase.from('history').insert({ user_id: acc.id, url, title: entry.title });
+        if (acc) void cloud.addVisit(acc.id, url, entry.title).catch(() => {});
       },
 
       retitle(url, title) {
@@ -85,13 +84,13 @@ export const useLibrary = create<LibraryStore>()(
         const urls = get().history.filter((h) => drop.has(h.id)).map((h) => h.url);
         set((s) => ({ history: s.history.filter((h) => !drop.has(h.id)) }));
         const acc = remote();
-        if (acc && urls.length) void supabase.from('history').delete().eq('user_id', acc.id).in('url', urls);
+        if (acc && urls.length) void cloud.removeVisits(acc.id, urls).catch(() => {});
       },
 
       clearHistory() {
         set({ history: [] });
         const acc = remote();
-        if (acc) void supabase.from('history').delete().eq('user_id', acc.id);
+        if (acc) void cloud.clearVisits(acc.id).catch(() => {});
       },
 
       isBookmarked: (url) => get().bookmarks.find((b) => !b.folder && b.url === url),
@@ -106,27 +105,13 @@ export const useLibrary = create<LibraryStore>()(
         const bookmark: Bookmark = { ...b, id: crypto.randomUUID(), createdAt: Date.now() };
         set((s) => ({ bookmarks: [...s.bookmarks, bookmark] }));
         const acc = remote();
-        if (acc)
-          void supabase.from('bookmarks').insert({
-            id: bookmark.id,
-            user_id: acc.id,
-            url: bookmark.url,
-            title: bookmark.title,
-            parent_id: bookmark.parentId,
-            type: bookmark.folder ? 'folder' : 'link',
-          });
+        if (acc) void cloud.putBookmarks(acc.id, [bookmark]).catch(() => {});
       },
 
       updateBookmark(id, patch) {
         set((s) => ({ bookmarks: s.bookmarks.map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
         const acc = remote();
-        if (acc) {
-          const row: Record<string, unknown> = {};
-          if (patch.title !== undefined) row.title = patch.title;
-          if (patch.url !== undefined) row.url = patch.url;
-          if (patch.parentId !== undefined) row.parent_id = patch.parentId;
-          void supabase.from('bookmarks').update(row).eq('id', id);
-        }
+        if (acc) void cloud.patchBookmark(acc.id, id, { title: patch.title, url: patch.url, parentId: patch.parentId }).catch(() => {});
       },
 
       removeBookmark(id) {
@@ -144,17 +129,15 @@ export const useLibrary = create<LibraryStore>()(
         }
         set({ bookmarks: all.filter((b) => !doomed.has(b.id)) });
         const acc = remote();
-        if (acc) void supabase.from('bookmarks').delete().in('id', [...doomed]);
+        if (acc) void cloud.removeBookmarks(acc.id, [...doomed]).catch(() => {});
       },
 
       importBookmarks(items) {
         const now = Date.now();
-        set((s) => ({ bookmarks: [...s.bookmarks, ...items.map((b) => ({ ...b, createdAt: now }))] }));
+        const added = items.map((b) => ({ ...b, createdAt: now }));
+        set((s) => ({ bookmarks: [...s.bookmarks, ...added] }));
         const acc = remote();
-        if (acc)
-          void supabase.from('bookmarks').insert(
-            items.map((b) => ({ id: b.id, user_id: acc.id, url: b.url, title: b.title, parent_id: b.parentId, type: b.folder ? 'folder' : 'link' })),
-          );
+        if (acc) void cloud.putBookmarks(acc.id, added).catch(() => {});
       },
 
       saveSession(name, urls) {
@@ -177,13 +160,12 @@ export const useLibrary = create<LibraryStore>()(
 
       setAccount(user) {
         if (!user) return set({ account: null });
-        const meta = user.user_metadata ?? {};
         set({
           account: {
-            id: user.id,
+            id: user.uid,
             email: user.email ?? '',
-            name: meta.full_name || meta.name || user.email?.split('@')[0] || '',
-            avatar: meta.avatar_url,
+            name: user.displayName || user.email?.split('@')[0] || '',
+            avatar: user.photoURL ?? undefined,
           },
         });
       },
@@ -192,32 +174,15 @@ export const useLibrary = create<LibraryStore>()(
       async pull() {
         const acc = remote();
         if (!acc) return;
-        const [hist, marks] = await Promise.all([
-          supabase.from('history').select('url,title,visited_at').order('visited_at', { ascending: false }).limit(500),
-          supabase.from('bookmarks').select('id,url,title,parent_id,type,created_at'),
-        ]);
-        if (hist.data) {
-          const local = get().history;
-          const seen = new Set(local.map((h) => `${h.url}|${Math.round(h.visitedAt / 60000)}`));
-          const incoming = hist.data
-            .map((r) => ({ id: uid(), url: r.url, title: r.title ?? r.url, visitedAt: Date.parse(r.visited_at) }))
-            .filter((h) => !seen.has(`${h.url}|${Math.round(h.visitedAt / 60000)}`));
-          set({ history: [...local, ...incoming].sort((a, b) => b.visitedAt - a.visitedAt).slice(0, HISTORY_LIMIT) });
-        }
-        if (marks.data) {
-          const known = new Set(get().bookmarks.map((b) => b.id));
-          const incoming = marks.data
-            .filter((r) => !known.has(r.id))
-            .map((r) => ({
-              id: r.id,
-              url: r.url ?? '',
-              title: r.title ?? '',
-              parentId: r.parent_id ?? null,
-              folder: r.type === 'folder',
-              createdAt: Date.parse(r.created_at),
-            }));
-          set((s) => ({ bookmarks: [...s.bookmarks, ...incoming] }));
-        }
+        const { visits, bookmarks } = await cloud.fetch(acc.id);
+        const local = get().history;
+        const seen = new Set(local.map((h) => `${h.url}|${Math.round(h.visitedAt / 60000)}`));
+        const incoming = visits
+          .filter((h) => !seen.has(`${h.url}|${Math.round(h.visitedAt / 60000)}`))
+          .map((h) => ({ id: uid(), ...h }));
+        set({ history: [...local, ...incoming].sort((a, b) => b.visitedAt - a.visitedAt).slice(0, HISTORY_LIMIT) });
+        const known = new Set(get().bookmarks.map((b) => b.id));
+        set((s) => ({ bookmarks: [...s.bookmarks, ...bookmarks.filter((b) => !known.has(b.id))] }));
       },
     }),
     {
