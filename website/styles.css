@@ -720,6 +720,141 @@ footer a:hover {
   }
 }
 
+
+/* ---------- Animations ----------
+ * Le hero et l'en-tête des pages arrivent en CSS ; le reste apparaît au défilement
+ * (motion.js ajoute .reveal puis .in). Tout est coupé si le système demande moins d'animations.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+/* Hero : le texte suit la boussole, la capture se redresse. */
+.hero-text > :not(.hero-mark),
+.page-head .wrap > * {
+  animation: rise 800ms var(--ease-out) both;
+}
+.hero-text > h1 { animation-delay: 380ms; }
+.hero-text > .lead { animation-delay: 480ms; }
+.hero-text > .hero-actions { animation-delay: 580ms; }
+.hero-text > .hero-note { animation-delay: 660ms; }
+.page-head .wrap > :nth-child(2) { animation-delay: 90ms; }
+.page-head .wrap > :nth-child(3) { animation-delay: 180ms; }
+.hero .wrap { perspective: 1600px; }
+.shot {
+  transform-origin: 50% 100%;
+  animation: shot 1300ms var(--ease-out) 520ms both;
+}
+.shot::after {
+  /* Reflet qui balaie la capture une fois. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.07) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: sheen 1600ms ease-in-out 1500ms both;
+  pointer-events: none;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px); }
+}
+@keyframes shot {
+  from { opacity: 0; transform: translateY(60px) rotateX(14deg) scale(0.97); }
+}
+@keyframes sheen {
+  to { transform: translateX(100%); }
+}
+
+/* Le graticule dérive très lentement, comme un globe qui tourne. */
+.graticule g {
+  animation: drift 40s ease-in-out infinite alternate;
+}
+.graticule {
+  animation: fade 1600ms ease both;
+}
+@keyframes drift {
+  to { transform: translateX(-60px); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+/* Apparition au défilement. */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 700ms var(--ease-out) var(--d, 0ms), transform 800ms var(--ease-out) var(--d, 0ms);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+.split figure.reveal { transform: translateX(36px) scale(0.98); }
+.split.reverse figure.reveal { transform: translateX(-36px) scale(0.98); }
+.split figure.reveal.in { transform: none; }
+
+/* Barres de poids : 199 Mo se remplit lentement, 4,5 Mo tombe d'un coup juste après. */
+.weight.reveal { opacity: 1; transform: none; }
+.weight.reveal .bar span {
+  transition: width 1600ms cubic-bezier(0.4, 0, 0.2, 1), min-width 1600ms;
+}
+.weight.reveal:not(.in) .bar span {
+  width: 0 !important;
+  min-width: 0;
+}
+.weight.reveal .bar.new span { transition: width 380ms var(--ease-out) 1750ms, min-width 380ms var(--ease-out) 1750ms; }
+.weight.reveal .bar b { opacity: 0; transition: opacity 400ms ease 200ms; }
+.weight.reveal .bar.new b { transition-delay: 1900ms; }
+.weight.in .bar b { opacity: 1; }
+
+/* Survols. */
+.btn {
+  transition: background-color 0.15s, border-color 0.15s, filter 0.15s, transform 0.2s var(--ease-out), box-shadow 0.2s;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(0.98); }
+.btn-primary:hover { box-shadow: 0 8px 24px -8px rgb(91 149 255 / 0.55); }
+.btn svg { transition: transform 0.25s var(--ease-out); }
+.hero-actions .btn-primary:hover svg { transform: translateY(2px); }
+
+.feature svg { transition: transform 0.35s var(--ease-out); }
+.feature:hover svg { transform: translateY(-3px) scale(1.08); }
+
+.download { transition: background-color 0.15s; }
+.download .go::after {
+  content: '→';
+  display: inline-block;
+  margin-left: 6px;
+  transition: transform 0.25s var(--ease-out);
+}
+.download:hover .go::after { transform: translateX(4px); }
+
+.split figure img { transition: transform 0.6s var(--ease-out); }
+.split figure:hover img { transform: scale(1.015); }
+
+.nav { transition: background-color 0.25s, border-color 0.25s, backdrop-filter 0.25s; }
+.nav-links a { position: relative; }
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s var(--ease-out);
+}
+.nav-links a:hover::after { transform: scaleX(1); }
+
+/* FAQ : la réponse se déroule. */
+.faq details p { animation: none; }
+.faq details[open] p { animation: rise 380ms var(--ease-out); }
+.faq summary::after { transition: transform 0.25s var(--ease-out), margin-top 0.25s var(--ease-out); }
+.faq summary { transition: color 0.15s; }
+.faq summary:hover { color: var(--blue); }
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -729,6 +864,18 @@ footer a:hover {
     animation: none;
     stroke-dashoffset: 0;
     transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+  .graticule g {
+    animation: none !important;
   }
 }
 
