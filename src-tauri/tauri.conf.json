@@ -82,7 +82,7 @@
       "endpoints": [
         "https://github.com/Julien0ff/explore-app/releases/latest/download/latest.json"
       ],
-      "pubkey": "REMPLACER_PAR_LA_CLE_PUBLIQUE_GENEREE_AVEC_tauri_signer_generate"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5MEJGQzNEOTIwNzVCQjgKUldTNFd3ZVNQZndMS2NKTjk1VXMvazYxRkE3MkZMV2JiQjRLaHVBZmN4cUhCYTNOTzdmZXV0U00K"
     }
   }
 }
