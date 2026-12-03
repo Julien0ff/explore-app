@@ -1,0 +1,215 @@
+@import "tailwindcss" source(".");
+
+/*
+ * Système visuel d'Explore : la carte de nuit.
+ * Surfaces bleu nuit, filets fins, un seul accent (le bleu Explore par défaut).
+ * La personnalité vient de la marque (cadran ouvert, aiguille au nord-est),
+ * de la graticule des grandes surfaces vides et de Schibsted Grotesk.
+ * Pas d'ombres sauf pour ce qui flotte réellement (menus, dialogues).
+ */
+
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Cantarell, Ubuntu, "Noto Sans", sans-serif;
+  --font-serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+
+  --color-base: var(--base);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+
+  --radius-ctl: 6px;
+  --radius-panel: 10px;
+}
+
+:root {
+  --base: #0d1426;
+  --surface: #111a30;
+  --raised: #18233d;
+  --hover: #1d2946;
+  --line: #1f2b46;
+  --line-strong: #2e3c5e;
+  --fg: #e6ebf5;
+  --muted: #9aa7c2;
+  --faint: #616f8e;
+  --accent: #5b95ff;
+  --accent-fg: #07112a;
+  --accent-soft: color-mix(in oklab, var(--accent) 17%, transparent);
+  --danger: #f0806f;
+  --ok: #6fcf97;
+  --chart: #7f9bd6;
+  --brand-ring: #c9d6ee;
+  --brand-south: #7486a8;
+  --shadow-float: 0 12px 32px rgb(2 6 20 / 0.5), 0 0 0 1px var(--line-strong);
+  --ui-scale: 13px;
+
+  color-scheme: dark;
+}
+
+:root[data-mode="light"] {
+  --base: #f2f4f8;
+  --surface: #ffffff;
+  --raised: #e8ecf3;
+  --hover: #dfe5ee;
+  --line: #d8dee8;
+  --line-strong: #c1cad9;
+  --fg: #111a2d;
+  --muted: #4d5a73;
+  --faint: #8590a7;
+  --accent: #1f5ad6;
+  --accent-fg: #ffffff;
+  --danger: #c2413a;
+  --ok: #1f7a45;
+  --chart: #4a6fb8;
+  --brand-ring: #16244a;
+  --brand-south: #8a9ab8;
+  --shadow-float: 0 12px 32px rgb(16 28 60 / 0.14), 0 0 0 1px var(--line-strong);
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--ui-scale);
+  line-height: 1.45;
+  background: var(--base);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+[contenteditable] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button {
+  cursor: default;
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: var(--radius-ctl);
+}
+
+/* Les champs signalent déjà le focus par leur bordure. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Contrôles de base, partagés partout. */
+@layer components {
+  .btn-icon {
+    @apply inline-flex size-7 shrink-0 items-center justify-center rounded-ctl text-muted transition-colors duration-100 hover:bg-hover hover:text-fg disabled:opacity-35 disabled:hover:bg-transparent;
+  }
+  .btn {
+    @apply inline-flex h-8 items-center gap-2 rounded-ctl border border-line bg-raised px-3 text-fg transition-colors duration-100 hover:border-line-strong hover:bg-hover disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex h-8 items-center gap-2 rounded-ctl bg-accent px-3 font-medium text-accent-fg transition-[filter] duration-100 hover:brightness-110 disabled:opacity-50;
+  }
+  .field {
+    @apply h-8 w-full rounded-ctl border border-line bg-base px-2.5 text-fg outline-none placeholder:text-faint focus:border-accent;
+  }
+  .float {
+    box-shadow: var(--shadow-float);
+    @apply rounded-panel bg-surface;
+  }
+  .menu-item {
+    @apply flex h-8 w-full items-center gap-2.5 rounded-ctl px-2.5 text-left text-fg hover:bg-hover;
+  }
+}
+
+/* L'aiguille de boussole tourne pendant le chargement d'un onglet. */
+@keyframes needle {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.needle-spin {
+  animation: needle 1.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Titres : la même famille, plus serrée. */
+.display {
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+.pop {
+  animation: pop 120ms ease-out;
+}
+
+/* Changement d'étape (accueil) : le nouveau contenu monte légèrement. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.rise {
+  animation: rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .needle-spin,
+  .pop {
+    animation: none;
+  }
+}
+
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+}

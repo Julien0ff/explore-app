@@ -1,0 +1,72 @@
+import { create } from 'zustand';
+
+export type SidePanel = 'downloads' | 'shield' | 'menu' | null;
+export type Dialog = 'auth' | 'onboarding' | null;
+
+export type Confirm = {
+  title: string;
+  body?: string;
+  confirm: string;
+  danger?: boolean;
+  input?: { placeholder: string; value: string };
+  onConfirm: (value?: string) => void;
+};
+
+type UiStore = {
+  panel: SidePanel;
+  dialog: Dialog;
+  authMode: 'login' | 'signup' | 'forgot' | 'reset';
+  palette: boolean;
+  confirm: Confirm | null;
+  /** Éléments flottants qui recouvrent la zone web : les webviews sont alors masquées. */
+  covers: Set<string>;
+  /** Décalage vertical de la page (suggestions de la barre d'adresse). */
+  pushDown: number;
+  toast: { text: string; key: number } | null;
+  findOpen: boolean;
+  togglePanel: (p: Exclude<SidePanel, null>) => void;
+  setPanel: (p: SidePanel) => void;
+  openDialog: (d: Dialog, authMode?: UiStore['authMode']) => void;
+  setPalette: (open: boolean) => void;
+  ask: (c: Confirm | null) => void;
+  cover: (key: string, on: boolean) => void;
+  setPushDown: (px: number) => void;
+  notify: (text: string) => void;
+  setFind: (open: boolean) => void;
+};
+
+export const useUi = create<UiStore>()((set) => ({
+  panel: null,
+  dialog: null,
+  authMode: 'login',
+  palette: false,
+  confirm: null,
+  // L'écran de lancement recouvre tout jusqu'à sa disparition (voir index.html).
+  covers: new Set(typeof document !== 'undefined' && document.getElementById('splash') ? ['splash'] : []),
+  pushDown: 0,
+  toast: null,
+  findOpen: false,
+  togglePanel: (p) => set((s) => ({ panel: s.panel === p ? null : p })),
+  setPanel: (panel) => set({ panel }),
+  openDialog: (dialog, authMode) => set((s) => ({ dialog, authMode: authMode ?? s.authMode })),
+  setPalette: (palette) => set({ palette }),
+  ask: (confirm) => set({ confirm }),
+  cover: (key, on) =>
+    set((s) => {
+      if (s.covers.has(key) === on) return s;
+      const covers = new Set(s.covers);
+      if (on) covers.add(key);
+      else covers.delete(key);
+      return { covers };
+    }),
+  setPushDown: (pushDown) => set({ pushDown }),
+  notify: (text) => set({ toast: { text, key: Date.now() } }),
+  setFind: (findOpen) => set({ findOpen }),
+}));
+
+/** Vrai si quelque chose recouvre la zone web (dialogue, palette, menu…). */
+export function useWebCovered() {
+  return useUi((s) => s.covers.size > 0 || s.dialog !== null || s.palette || s.confirm !== null);
+}
+
+if (typeof window !== 'undefined') window.addEventListener('explore:splash-gone', () => useUi.getState().cover('splash', false));
