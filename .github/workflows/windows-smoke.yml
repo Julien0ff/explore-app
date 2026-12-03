@@ -1,0 +1,34 @@
+name: Windows smoke test
+
+# Lance l'app sous Windows, ouvre de vrais onglets et publie ce qui s'est passé
+# dans les annotations du job.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['src-tauri/**', 'src/app/**', '.github/workflows/windows-smoke.yml']
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle
+      - name: Run
+        shell: pwsh
+        run: |
+          $log = "$env:RUNNER_TEMP\smoke.txt"
+          $env:EXPLORE_SMOKE = $log
+          $p = Start-Process -FilePath "src-tauri\target\debug\explore.exe" -PassThru
+          if (-not $p.WaitForExit(90000)) { "timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
+          "exit code: $($p.ExitCode)" | Add-Content $log
+          Get-Content $log | ForEach-Object { Write-Output "::notice title=smoke::$_" }
