@@ -5,8 +5,11 @@ import './styles.css';
 import { watchTheme } from './lib/theme';
 import { IconContext } from '@phosphor-icons/react';
 import { App } from './App';
+import { useUi } from './store/ui';
 
 export function mount(root: HTMLElement) {
+  // Aperçu dans un navigateur : accès aux états pour les vérifications visuelles.
+  if (import.meta.env.DEV) Object.assign(window, { __explore: { useUi } });
   watchTheme();
   // Le menu contextuel natif de l'interface n'a pas de sens (les pages web gardent le leur).
   window.addEventListener('contextmenu', (e) => {

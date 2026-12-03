@@ -63,10 +63,33 @@ pub fn spawn(app: &AppHandle) {
         }
         tokio::time::sleep(Duration::from_secs(10)).await;
         ui(READ_UI);
+        log(captures(&app).await);
         // Prépare la phase 2 : un seul onglet web à restaurer au prochain lancement.
         ui(r#"localStorage.setItem('explore:tabs', JSON.stringify({ urls: ['https://example.net/'], titles: [''], active: 0 }));"#);
         tokio::time::sleep(Duration::from_secs(3)).await;
         log("fin".into());
         app.exit(0);
     });
+}
+
+/// Capture l'onglet ouvert par l'interface (visible à l'écran), puis copie et enregistre l'image.
+async fn captures(app: &AppHandle) -> String {
+    let Some(webview) = app.webviews().into_iter().find(|(l, _)| l.starts_with("tab-") && !l.contains("smoke")).map(|(_, w)| w) else {
+        return "capture: aucun onglet de l'interface".into();
+    };
+    let mut out = Vec::new();
+    for full in [false, true] {
+        match crate::capture::capture(&webview, full).await {
+            Ok(png) => {
+                let size = (u32::from_be_bytes(png[16..20].try_into().unwrap_or_default()), u32::from_be_bytes(png[20..24].try_into().unwrap_or_default()));
+                out.push(format!("capture full={full}: {} octets, {}x{}", png.len(), size.0, size.1));
+                if !full {
+                    out.push(format!("copie: {:?}", crate::capture::copy(app, &png)));
+                    out.push(format!("enregistrement: {:?}", crate::capture::save(app, &png)));
+                }
+            }
+            Err(e) => out.push(format!("capture full={full}: erreur {e}")),
+        }
+    }
+    out.join("\n")
 }

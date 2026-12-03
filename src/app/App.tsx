@@ -11,6 +11,7 @@ import { SidePanel } from './components/SidePanel';
 import { BookmarksBar } from './components/BookmarksBar';
 import { CommandPalette, ConfirmDialog, Toast } from './components/Overlays';
 import { AuthDialog } from './components/AuthDialog';
+import { CaptureDialog } from './components/CaptureDialog';
 import { Onboarding } from './components/Onboarding';
 import { WindowControls } from './components/WindowControls';
 import { Compass } from './components/Compass';
@@ -122,6 +123,7 @@ export function App() {
       <CommandPalette />
       <ConfirmDialog />
       <AuthDialog />
+      <CaptureDialog />
       <Onboarding />
       <Toast />
     </div>

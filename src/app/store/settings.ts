@@ -32,7 +32,8 @@ export type ActionId =
   | 'saveSession'
   | 'restoreSession'
   | 'pictureInPicture'
-  | 'toggleSidebar';
+  | 'toggleSidebar'
+  | 'screenshot';
 
 /** `mod` = Ctrl (Windows/Linux) ou Cmd (macOS). */
 export const DEFAULT_SHORTCUTS: Record<ActionId, string> = {
@@ -52,6 +53,7 @@ export const DEFAULT_SHORTCUTS: Record<ActionId, string> = {
   restoreSession: 'mod+shift+r',
   pictureInPicture: 'mod+shift+e',
   toggleSidebar: 'mod+shift+b',
+  screenshot: 'mod+shift+x',
 };
 
 export type QuickLink = { id: string; title: string; url: string };

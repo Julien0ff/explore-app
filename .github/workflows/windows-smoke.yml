@@ -1,4 +1,4 @@
-name: Windows smoke test
+name: Desktop checks
 
 # Lance l'app sous Windows, ouvre de vrais onglets et publie ce qui s'est passé
 # dans les annotations du job.
@@ -36,3 +36,24 @@ jobs:
           }
           # Une seule annotation (GitHub n'en garde que 10 par étape) ; %0A = retour à la ligne.
           Write-Output ("::notice title=smoke::" + ((Get-Content $log) -join '%0A'))
+
+  # La capture d'écran a du code propre à macOS : il doit au moins compiler.
+  macos-check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run build:web
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
