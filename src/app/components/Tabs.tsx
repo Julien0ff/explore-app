@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type MouseEvent } from 'react';
-import { Columns2, Copy, EyeOff, Plus, Rows2, Unlink, Volume2, VolumeX, X, XSquare } from 'lucide-react';
+import { Columns, Copy, EyeSlash, LinkBreak, Plus, Rows, SpeakerHigh, SpeakerSlash, X, XSquare } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useSettings, useT } from '../store/settings';
 import { useTabs, type Tab } from '../store/tabs';
@@ -22,7 +22,7 @@ function useTabMenu() {
       { label: t('Dupliquer', 'Duplicate'), icon: <Copy size={14} />, onSelect: () => store.duplicate(tab.id) },
       {
         label: tab.muted ? t('Réactiver le son', 'Unmute') : t('Couper le son', 'Mute'),
-        icon: tab.muted ? <Volume2 size={14} /> : <VolumeX size={14} />,
+        icon: tab.muted ? <SpeakerHigh size={14} /> : <SpeakerSlash size={14} />,
         disabled: !tab.native,
         onSelect: () => {
           void native.tabs.action(tab.id, { type: 'mute', muted: !tab.muted });
@@ -31,11 +31,11 @@ function useTabMenu() {
       },
       ...(splitEnabled
         ? tab.splitWith
-          ? [{ label: t("Séparer l'écran partagé", 'Unsplit'), icon: <Unlink size={14} />, onSelect: () => store.unsplit(tab.id) }]
+          ? [{ label: t("Séparer l'écran partagé", 'Unsplit'), icon: <LinkBreak size={14} />, onSelect: () => store.unsplit(tab.id) }]
           : [
               {
                 label: t('Partager l’écran côte à côte', 'Split side by side'),
-                icon: <Columns2 size={14} />,
+                icon: <Columns size={14} />,
                 onSelect: () => {
                   store.activate(tab.id);
                   store.split('row');
@@ -43,7 +43,7 @@ function useTabMenu() {
               },
               {
                 label: t('Partager l’écran en hauteur', 'Split top and bottom'),
-                icon: <Rows2 size={14} />,
+                icon: <Rows size={14} />,
                 onSelect: () => {
                   store.activate(tab.id);
                   store.split('column');
@@ -149,8 +149,8 @@ export function TabColumn({ collapsed }: { collapsed: boolean }) {
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1 truncate">{title(tab)}</span>
-                  {tab.muted && <VolumeX size={13} className="text-faint" />}
-                  {tab.splitWith && <Columns2 size={13} className="text-faint" />}
+                  {tab.muted && <SpeakerSlash size={13} className="text-faint" />}
+                  {tab.splitWith && <Columns size={13} className="text-faint" />}
                   <button
                     aria-label={t("Fermer l'onglet", 'Close tab')}
                     onMouseDown={(e) => e.stopPropagation()}
@@ -206,7 +206,7 @@ export function TabStrip() {
             {!dense && (
               <>
                 <span className="min-w-0 flex-1 truncate">{title(tab)}</span>
-                {tab.isPrivate && <EyeOff size={12} className="text-faint" />}
+                {tab.isPrivate && <EyeSlash size={12} className="text-faint" />}
                 <button
                   aria-label={t("Fermer l'onglet", 'Close tab')}
                   onMouseDown={(e) => e.stopPropagation()}

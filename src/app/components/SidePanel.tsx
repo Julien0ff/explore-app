@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDownToLine, FileWarning, FolderOpen, Shield, ShieldOff, X } from 'lucide-react';
+import { DownloadSimple, FolderOpen, Shield, ShieldSlash, Warning, X } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useLibrary } from '../store/library';
 import { useT } from '../store/settings';
@@ -36,7 +36,7 @@ export function DownloadsList({ limit }: { limit?: number }) {
   if (!downloads.length)
     return (
       <div className="px-4 py-10 text-center text-muted">
-        <ArrowDownToLine size={20} className="mx-auto mb-3 text-faint" />
+        <DownloadSimple size={20} className="mx-auto mb-3 text-faint" />
         {t('Les fichiers que vous téléchargez apparaîtront ici.', 'Files you download will show up here.')}
       </div>
     );
@@ -46,7 +46,7 @@ export function DownloadsList({ limit }: { limit?: number }) {
       {shown.map((d) => (
         <div key={`${d.url}-${d.startedAt}`} className="group flex items-center gap-3 rounded-ctl px-2 py-2 hover:bg-hover">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-ctl bg-raised text-muted">
-            {d.state === 'failed' ? <FileWarning size={15} className="text-danger" /> : <ArrowDownToLine size={15} />}
+            {d.state === 'failed' ? <Warning size={15} className="text-danger" /> : <DownloadSimple size={15} />}
           </div>
           <button className="min-w-0 flex-1 text-left" disabled={d.state !== 'completed' || !d.path} onClick={() => d.path && native.openPath(d.path)}>
             <div className="truncate text-fg">{d.filename || hostOf(d.url)}</div>
@@ -107,7 +107,7 @@ function ShieldPanel() {
   return (
     <div className="flex flex-col gap-5 px-4 pb-6">
       <div className="flex items-start gap-3">
-        <div className={`mt-0.5 ${shield.enabled ? 'text-accent' : 'text-faint'}`}>{shield.enabled ? <Shield size={20} /> : <ShieldOff size={20} />}</div>
+        <div className={`mt-0.5 ${shield.enabled ? 'text-accent' : 'text-faint'}`}>{shield.enabled ? <Shield size={20} /> : <ShieldSlash size={20} />}</div>
         <div className="flex-1">
           <div className="text-fg">{shield.enabled ? t('Publicités et traqueurs bloqués', 'Ads and trackers blocked') : t('Bouclier désactivé', 'Shield is off')}</div>
           <div className="text-muted">

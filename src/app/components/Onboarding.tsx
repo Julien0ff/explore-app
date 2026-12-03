@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ShieldCheck } from 'lucide-react';
+import { Check, ShieldCheck } from '@phosphor-icons/react';
 import { native } from '../native';
 import { ACCENTS, useSettings, useT, type Accent, type TabPosition } from '../store/settings';
 import { useUi } from '../store/ui';

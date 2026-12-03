@@ -1,4 +1,4 @@
-import { Folder } from 'lucide-react';
+import { Folder } from '@phosphor-icons/react';
 import { useLibrary, type Bookmark } from '../store/library';
 import { useT } from '../store/settings';
 import { useActiveTab, useTabs } from '../store/tabs';
