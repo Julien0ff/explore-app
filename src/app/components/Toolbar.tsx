@@ -103,7 +103,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
   };
 
   return (
-    <div className="relative flex h-11 shrink-0 items-center gap-1 pr-1 pl-2" data-tauri-drag-region>
+    <div className="relative flex h-11 shrink-0 items-center gap-1 pr-1 pl-2" data-drag>
       {controls === 'start' && <WindowControls side="start" />}
       {settings.tabPosition !== 'top' && settings.tabPosition !== 'bottom' && settings.sidebarCollapsed && settings.tabPosition === 'left' && (
         <button className="btn-icon" title={ACTION_LABELS.toggleSidebar[lang === 'fr' ? 0 : 1]} onClick={() => runAction('toggleSidebar', t)}>

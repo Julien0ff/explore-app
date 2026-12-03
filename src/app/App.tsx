@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { EyeOff, Settings as SettingsIcon, PanelLeftClose, PanelRightClose } from 'lucide-react';
 import { useSettings, useT } from './store/settings';
 import { useTabs } from './store/tabs';
+import { useWindowDrag } from './hooks/useWindowDrag';
 import { useNativeEvents } from './hooks/useNativeEvents';
 import { TabColumn, TabStrip } from './components/Tabs';
 import { Toolbar } from './components/Toolbar';
@@ -46,9 +47,9 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
       style={{ width }}
       aria-label={t('Onglets', 'Tabs')}
     >
-      <div className={`flex h-11 shrink-0 items-center ${side === 'right' ? 'flex-row-reverse' : ''}`} data-tauri-drag-region>
+      <div className={`flex h-11 shrink-0 items-center ${side === 'right' ? 'flex-row-reverse' : ''}`} data-drag>
         {controls && !sidebarCollapsed && <WindowControls side={side === 'left' ? 'start' : 'end'} />}
-        <div className="flex-1" data-tauri-drag-region />
+        <div className="flex-1" data-drag />
         <button
           className="btn-icon mx-2"
           title={sidebarCollapsed ? t('Déplier', 'Expand') : t('Replier', 'Collapse')}
@@ -60,7 +61,7 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
 
       <TabColumn collapsed={sidebarCollapsed} />
 
-      <div className={`flex shrink-0 items-center gap-1 border-t border-line p-2 ${sidebarCollapsed ? 'flex-col' : ''}`}>
+      <div className={`flex shrink-0 items-center gap-1 border-t border-line p-2 ${sidebarCollapsed ? 'flex-col' : ''}`} data-drag="soft">
         {!sidebarCollapsed && (
           <div className="flex flex-1 items-center gap-2 px-1 text-faint">
             <Compass size={14} />
@@ -89,6 +90,7 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
 
 export function App() {
   useNativeEvents();
+  useWindowDrag();
   const { tabPosition, windowStyle, showBookmarksBar } = useSettings();
   const vertical = tabPosition === 'left' || tabPosition === 'right';
 
@@ -97,7 +99,7 @@ export function App() {
     tabPosition === 'top' ? null : tabPosition === 'left' ? (windowStyle === 'windows' ? 'end' : null) : tabPosition === 'right' ? (windowStyle === 'mac' ? 'start' : null) : windowStyle === 'mac' ? 'start' : 'end';
 
   const strip = (
-    <div className={`flex h-10 shrink-0 items-center bg-surface ${tabPosition === 'top' ? 'border-b' : 'border-t'} border-line`} data-tauri-drag-region>
+    <div className={`flex h-10 shrink-0 items-center bg-surface ${tabPosition === 'top' ? 'border-b' : 'border-t'} border-line`} data-drag>
       {tabPosition === 'top' && <WindowControls side="start" />}
       <TabStrip />
       {tabPosition === 'top' && <WindowControls side="end" />}

@@ -398,11 +398,14 @@ select:focus-visible {
   }
 }
 
-[data-tauri-drag-region] {
+/* Barres de la fenêtre : WebView2 et macOS les traitent comme une barre de titre (déplacement,
+   double-clic). La liste d'onglets (`data-drag="soft"`) n'en est pas une, pour garder son défilement :
+   le déplacement y est géré en JavaScript (useWindowDrag). */
+[data-drag]:not([data-drag='soft']) {
   -webkit-app-region: drag;
 }
 /* Sous Windows (WebView2), la zone de déplacement s'étend aux enfants : sans cette exception,
    un clic sur Fermer ou Réduire déplaçait la fenêtre au lieu d'agir. */
-[data-tauri-drag-region] :is(button, a, input, select, textarea, [role='button'], [role='tab'], [draggable='true'], [data-no-drag]) {
+[data-drag] :is(button, a, input, select, textarea, [role='button'], [role='tab'], [draggable='true'], [data-no-drag]) {
   -webkit-app-region: no-drag;
 }

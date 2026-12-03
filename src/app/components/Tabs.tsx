@@ -124,7 +124,7 @@ export function TabColumn({ collapsed }: { collapsed: boolean }) {
   const t = useT();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2" role="tablist" aria-orientation="vertical">
+    <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2" role="tablist" aria-orientation="vertical" data-drag="soft">
       {tabs.map((tab, i) => {
         const active = tab.id === activeId;
         const partner = tab.splitWith && tab.splitWith === activeId;
