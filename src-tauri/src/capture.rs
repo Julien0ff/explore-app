@@ -118,8 +118,68 @@ pub async fn cdp(webview: &Webview, method: &'static str, params: serde_json::Va
     serde_json::from_str(&json).map_err(|e| e.to_string())
 }
 
+/// Zone visible par l'API native de WebView2 (`CapturePreview`), sans passer par DevTools.
+#[cfg(windows)]
+async fn preview(webview: &Webview) -> Result<Vec<u8>, String> {
+    use webview2_com::CapturePreviewCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
+    use windows::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, GetHGlobalFromStream};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+
+    let (tx, rx) = oneshot::channel::<Result<Vec<u8>, String>>();
+    let tx = std::sync::Arc::new(parking_lot::Mutex::new(Some(tx)));
+    let send = |tx: &parking_lot::Mutex<Option<oneshot::Sender<Result<Vec<u8>, String>>>>, r| {
+        if let Some(tx) = tx.lock().take() {
+            let _ = tx.send(r);
+        }
+    };
+    webview
+        .with_webview(move |w| unsafe {
+            let started = (|| -> windows::core::Result<()> {
+                let core = w.controller().CoreWebView2()?;
+                let stream = CreateStreamOnHGlobal(Default::default(), true)?;
+                let done = tx.clone();
+                let read = stream.clone();
+                let handler = CapturePreviewCompletedHandler::create(Box::new(move |result| {
+                    let png = result.and_then(|_| {
+                        let global = GetHGlobalFromStream(&read)?;
+                        let size = GlobalSize(global);
+                        let data = GlobalLock(global) as *const u8;
+                        let bytes = if data.is_null() { Vec::new() } else { std::slice::from_raw_parts(data, size).to_vec() };
+                        let _ = GlobalUnlock(global);
+                        Ok(bytes)
+                    });
+                    send(&done, png.map_err(|e| e.to_string()));
+                    Ok(())
+                }));
+                core.CapturePreview(COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, &stream, &handler)
+            })();
+            if let Err(e) = started {
+                send(&tx, Err(e.to_string()));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    wait(rx).await
+}
+
 #[cfg(windows)]
 async fn snapshot(webview: &Webview, full: bool) -> Result<Vec<u8>, String> {
+    if !full {
+        // Zone visible : API native d'abord, DevTools en secours.
+        return match preview(webview).await {
+            Ok(png) if png.starts_with(b"\x89PNG") => Ok(png),
+            _ => devtools(webview, false).await,
+        };
+    }
+    // Page entière : DevTools seul sait capturer au-delà de l'écran ; sinon, zone visible.
+    match devtools(webview, true).await {
+        Ok(png) => Ok(png),
+        Err(_) => preview(webview).await,
+    }
+}
+
+#[cfg(windows)]
+async fn devtools(webview: &Webview, full: bool) -> Result<Vec<u8>, String> {
     use base64::Engine;
     /// Au-delà, une capture de page entière devient trop lourde (≈ 15 écrans de haut).
     const MAX_HEIGHT: f64 = 16_000.0;
@@ -137,7 +197,7 @@ async fn snapshot(webview: &Webview, full: bool) -> Result<Vec<u8>, String> {
             "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 },
         });
     }
-    let shot = cdp(webview, "Page.captureScreenshot", params, 20).await?;
+    let shot = cdp(webview, "Page.captureScreenshot", params, 10).await?;
     let data = shot["data"].as_str().ok_or("réponse sans image")?;
     base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())
 }
