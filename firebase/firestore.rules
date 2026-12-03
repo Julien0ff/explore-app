@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Explore : chaque compte ne voit et ne modifie que son propre dossier users/{uid}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/history/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['url', 'title', 'visitedAt'])
+        && request.resource.data.url is string && request.resource.data.url.size() <= 4096
+        && request.resource.data.title is string && request.resource.data.title.size() <= 1024;
+    }
+    match /users/{uid}/bookmarks/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['url', 'title', 'parentId', 'folder', 'createdAt'])
+        && request.resource.data.url is string && request.resource.data.url.size() <= 4096
+        && request.resource.data.title is string && request.resource.data.title.size() <= 1024;
+    }
+    // Tout le reste est fermé.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

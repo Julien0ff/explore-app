@@ -34,7 +34,7 @@ import { ACTION_LABELS, runAction } from '../lib/actions';
 import { prettyCombo } from '../lib/keys';
 import { isInternal } from '../lib/url';
 import { AddressBar } from './AddressBar';
-import { supabaseConfigured } from '../lib/supabase';
+import { cloudConfigured } from '../lib/cloud';
 import { useMenu } from '../hooks/useMenu';
 import type { MenuEntry } from '../components/Menu';
 import { WindowControls } from './WindowControls';
@@ -94,7 +94,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
       { label: t('Enregistrer la session', 'Save session'), icon: <Save size={14} />, hint: hint('saveSession'), onSelect: () => runAction('saveSession', t) },
       { label: t('Outils de développement', 'Developer tools'), icon: <Code2 size={14} />, disabled: !web, onSelect: () => void native.tabs.action(tab.id, { type: 'devtools' }) },
       'separator',
-      ...(supabaseConfigured
+      ...(cloudConfigured
         ? [{ label: account ? account.name : t('Se connecter', 'Sign in'), icon: <UserRound size={14} />, onSelect: () => (account ? tabs.open('explore://settings?section=account') : openDialog('auth', 'login')) }]
         : []),
       { label: t('Réglages', 'Settings'), icon: <Settings size={14} />, onSelect: () => tabs.open('explore://settings') },

@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { native } from '../native';
-import { supabase } from '../lib/supabase';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  sendSignInLinkToEmail,
+  signInWithEmailAndPassword,
+  updatePassword,
+} from 'firebase/auth';
+import { auth, rememberLinkEmail } from '../lib/cloud';
 import { useT } from '../store/settings';
 import { useUi } from '../store/ui';
 import { Dialog } from './Overlays';
@@ -33,7 +41,7 @@ export function AuthDialog() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(authMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -42,20 +50,19 @@ export function AuthDialog() {
   const submit = () =>
     run(async () => {
       if (authMode === 'login') {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        await signInWithEmailAndPassword(auth, email, password);
         close();
       } else if (authMode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: await native.authRedirect() } });
-        if (error) throw error;
-        setInfo(t('Compte créé. Ouvrez le lien reçu par e-mail pour le confirmer.', 'Account created. Open the link we emailed you to confirm it.'));
+        const { user } = await createUserWithEmailAndPassword(auth, email, password);
+        await sendEmailVerification(user).catch(() => {});
+        close();
+        useUi.getState().notify(t('Compte créé', 'Account created'));
       } else if (authMode === 'forgot') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: await native.authRedirect() });
-        if (error) throw error;
-        setInfo(t('E-mail envoyé. Le lien ouvre Explore pour choisir un nouveau mot de passe.', 'Email sent. The link opens Explore so you can choose a new password.'));
+        await sendPasswordResetEmail(auth, email);
+        setInfo(t('E-mail envoyé. Suivez le lien pour choisir un nouveau mot de passe.', 'Email sent. Follow the link to choose a new password.'));
       } else {
-        const { error } = await supabase.auth.updateUser({ password });
-        if (error) throw error;
+        if (!auth.currentUser) throw new Error(t('Connectez-vous d’abord.', 'Sign in first.'));
+        await updatePassword(auth.currentUser, password);
         close();
         useUi.getState().notify(t('Mot de passe modifié', 'Password changed'));
       }
@@ -63,16 +70,19 @@ export function AuthDialog() {
 
   const magicLink = () =>
     run(async () => {
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: await native.authRedirect() } });
-      if (error) throw error;
+      await sendSignInLinkToEmail(auth, email, { url: await native.authRedirect(), handleCodeInApp: true });
+      rememberLinkEmail(email);
       setInfo(t('Lien de connexion envoyé. Ouvrez-le depuis cet ordinateur.', 'Sign-in link sent. Open it on this computer.'));
     });
 
-  const oauth = (provider: 'discord' | 'google') =>
+  const google = () =>
     run(async () => {
-      const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { skipBrowserRedirect: true, redirectTo: await native.authRedirect() } });
-      if (error) throw error;
-      if (data.url) await native.openExternal(data.url);
+      const back = new URL(await native.authRedirect());
+      const page = new URL('/auth/google', back);
+      page.searchParams.set('state', back.searchParams.get('state') ?? '');
+      page.searchParams.set('key', auth.config.apiKey);
+      page.searchParams.set('domain', auth.config.authDomain ?? '');
+      await native.openExternal(page.toString());
       setInfo(t('Terminez la connexion dans votre navigateur.', 'Finish signing in in your browser.'));
     });
 
@@ -120,14 +130,9 @@ export function AuthDialog() {
             <button type="button" className="btn justify-center" disabled={busy || !email} onClick={magicLink}>
               {t('Recevoir un lien de connexion', 'Email me a sign-in link')}
             </button>
-            <div className="flex gap-2">
-              <button type="button" className="btn flex-1 justify-center" disabled={busy} onClick={() => oauth('google')}>
-                Google
-              </button>
-              <button type="button" className="btn flex-1 justify-center" disabled={busy} onClick={() => oauth('discord')}>
-                Discord
-              </button>
-            </div>
+            <button type="button" className="btn justify-center" disabled={busy} onClick={google}>
+              {t('Continuer avec Google', 'Continue with Google')}
+            </button>
           </>
         )}
         <div className="flex justify-between pt-1 text-muted">
@@ -149,4 +154,20 @@ export function AuthDialog() {
       </form>
     </Dialog>
   );
+}
+
+/** Messages Firebase traduits pour les erreurs courantes. */
+function authMessage(e: unknown, t: (fr: string, en: string) => string): string {
+  const code = (e as { code?: string })?.code ?? '';
+  const known: Record<string, [string, string]> = {
+    'auth/invalid-credential': ['Adresse ou mot de passe incorrect.', 'Wrong email or password.'],
+    'auth/invalid-email': ['Adresse e-mail invalide.', 'Invalid email address.'],
+    'auth/email-already-in-use': ['Un compte existe déjà avec cette adresse.', 'An account already uses this email.'],
+    'auth/weak-password': ['Mot de passe trop court (6 caractères minimum).', 'Password too short (at least 6 characters).'],
+    'auth/too-many-requests': ['Trop de tentatives. Réessayez dans quelques minutes.', 'Too many attempts. Try again in a few minutes.'],
+    'auth/requires-recent-login': ['Reconnectez-vous puis réessayez.', 'Sign in again, then retry.'],
+    'auth/network-request-failed': ['Pas de connexion au serveur.', 'Cannot reach the server.'],
+  };
+  if (known[code]) return t(...known[code]);
+  return e instanceof Error ? e.message : String(e);
 }
