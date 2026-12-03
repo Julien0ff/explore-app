@@ -140,7 +140,7 @@ export function TabColumn({ collapsed }: { collapsed: boolean }) {
               onAuxClick={(e) => e.button === 1 && close(tab.id)}
               onContextMenu={(e) => menu.openFor(e, tab)}
               {...drag.bind(tab, i, 'y')}
-              className={`group relative flex h-8 items-center gap-2.5 rounded-ctl px-2.5 ${
+              className={`tab-in group relative flex h-8 items-center gap-2.5 rounded-ctl px-2.5 transition-colors duration-150 ${
                 active ? 'bg-raised text-fg' : partner ? 'bg-raised/50 text-fg' : 'text-muted hover:bg-hover hover:text-fg'
               } ${drag.dragId === tab.id ? 'opacity-40' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
             >
@@ -196,7 +196,7 @@ export function TabStrip() {
             onAuxClick={(e) => e.button === 1 && close(tab.id)}
             onContextMenu={(e) => menu.openFor(e, tab)}
             {...drag.bind(tab, i, 'x')}
-            className={`group relative flex h-7 min-w-0 items-center gap-2 rounded-ctl px-2 ${
+            className={`tab-in-x group relative flex h-7 min-w-0 items-center gap-2 rounded-ctl px-2 transition-colors duration-150 ${
               dense ? 'w-9 shrink-0 justify-center' : 'max-w-52 min-w-24 flex-1'
             } ${active ? 'bg-raised text-fg' : 'text-muted hover:bg-hover hover:text-fg'} ${drag.dragId === tab.id ? 'opacity-40' : ''}`}
           >

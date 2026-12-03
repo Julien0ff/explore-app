@@ -168,25 +168,33 @@
     <div class="wrap">
       <div class="section-head">
         <h2>Télécharger Explore</h2>
-        <p class="lead">Les installateurs sont publiés sur GitHub à chaque version.</p>
+        <p class="lead">Le bon fichier pour votre système, en un clic. Gratuit, sans compte.</p>
       </div>
       <div class="downloads">
         <a class="download" href="https://github.com/Julien0ff/explore-app/releases/latest" data-os="windows">
           <h3>Windows</h3>
           <p>Windows 10 et 11. Installateur .exe, sans droits administrateur.</p>
           <span class="go">Télécharger pour Windows</span>
+          <span class="meta"></span>
         </a>
         <a class="download" href="https://github.com/Julien0ff/explore-app/releases/latest" data-os="mac">
           <h3>macOS</h3>
           <p>macOS 14 Sonoma ou plus récent, puces Apple et Intel. Image disque .dmg.</p>
           <span class="go">Télécharger pour macOS</span>
+          <span class="meta"></span>
         </a>
         <a class="download" href="https://github.com/Julien0ff/explore-app/releases/latest" data-os="linux">
           <h3>Linux</h3>
           <p>Paquet .deb pour Debian et Ubuntu, ou AppImage pour les autres distributions.</p>
           <span class="go">Télécharger pour Linux</span>
+          <span class="meta"></span>
         </a>
       </div>
+      <p class="download-alts">
+        <a class="alt" data-os="mac" hidden>macOS : autre processeur</a>
+        <a class="alt" data-os="linux" hidden>Linux : AppImage pour les autres distributions</a>
+        <a href="https://github.com/Julien0ff/explore-app/releases/latest">Tous les fichiers de la version</a>
+      </p>
       <p class="download-note">L’application Android est en cours de refonte et garde pour l’instant l’ancienne interface.</p>
     </div>
   </section>
@@ -254,15 +262,75 @@
   addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
 </script>
 <script>
-  // Met en avant le système du visiteur dans la section Télécharger et sur le bouton principal.
-  const ua = navigator.userAgent;
-  const os = /Windows/.test(ua) ? 'windows' : /Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua) ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : null;
-  const names = { windows: 'Windows', mac: 'macOS', linux: 'Linux' };
-  if (os) {
-    document.querySelector(`.download[data-os="${os}"]`)?.classList.add('current');
-    const main = document.querySelector('[data-download] span');
-    if (main) main.textContent = `Télécharger pour ${names[os]}`;
-  }
+  // Téléchargement direct : on lit la dernière version sur l'API GitHub et chaque bouton pointe
+  // vers le fichier de son système. Sans réponse de l'API, les liens restent sur la page de la version.
+  (async () => {
+    const ua = navigator.userAgent;
+    const os = /Windows/.test(ua) ? 'windows' : /Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua) && navigator.maxTouchPoints < 2 ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : null;
+    const names = { windows: 'Windows', mac: 'macOS', linux: 'Linux' };
+    const hero = document.querySelector('[data-download]');
+    if (os) {
+      document.querySelector(`.download[data-os="${os}"]`)?.classList.add('current');
+      hero.querySelector('span').textContent = `Télécharger pour ${names[os]}`;
+    }
+
+    // Mac à puce Apple ou Intel : seul Chromium sait le dire ; sinon puce Apple, le cas le plus courant.
+    let macArch = 'arm';
+    try {
+      const hints = os === 'mac' ? await navigator.userAgentData?.getHighEntropyValues(['architecture']) : null;
+      if (hints?.architecture === 'x86') macArch = 'intel';
+    } catch {}
+
+    let release = null;
+    try {
+      const cached = sessionStorage.getItem('explore:release');
+      release = cached ? JSON.parse(cached) : null;
+      if (!release) {
+        const r = await fetch('https://api.github.com/repos/Julien0ff/explore-app/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+        if (!r.ok) return;
+        const data = await r.json();
+        release = { tag: data.tag_name, assets: data.assets.map((x) => ({ name: x.name, url: x.browser_download_url, size: x.size })) };
+        // Mis en cache seulement quand les trois systèmes sont publiés (pas pendant une publication en cours).
+        if (['-setup.exe', '.dmg', '.deb'].every((ext) => release.assets.some((x) => x.name.endsWith(ext)))) {
+          sessionStorage.setItem('explore:release', JSON.stringify(release));
+        }
+      }
+    } catch {
+      return;
+    }
+    const find = (re) => release.assets.find((x) => re.test(x.name));
+    const files = {
+      windows: find(/_x64-setup\.exe$/),
+      mac: find(macArch === 'intel' ? /_x64\.dmg$/ : /_aarch64\.dmg$/),
+      macOther: find(macArch === 'intel' ? /_aarch64\.dmg$/ : /_x64\.dmg$/),
+      linux: find(/_amd64\.deb$/),
+      linuxOther: find(/_amd64\.AppImage$/),
+    };
+    const size = (b) => (b / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo';
+    const version = release.tag.replace(/^v/, '');
+
+    for (const key of ['windows', 'mac', 'linux']) {
+      const file = files[key];
+      const card = document.querySelector(`.download[data-os="${key}"]`);
+      if (!file || !card) continue;
+      card.href = file.url;
+      card.setAttribute('download', '');
+      card.querySelector('.meta').textContent = `Explore ${version} · ${size(file.size)}`;
+      const other = files[key + 'Other'];
+      const alt = document.querySelector(`.alt[data-os="${key}"]`);
+      if (other && alt) {
+        alt.href = other.url;
+        alt.hidden = false;
+        if (key === 'mac') alt.textContent = `macOS : version pour Mac ${macArch === 'intel' ? 'à puce Apple (M1 et suivants)' : 'Intel'}`;
+      }
+    }
+    if (os && files[os]) {
+      hero.href = files[os].url;
+      hero.setAttribute('download', '');
+      document.querySelector('.hero-note').textContent = `Explore ${version} pour ${names[os]}, ${size(files[os].size)}. Gratuit et libre, sans compte obligatoire.`;
+    }
+  })();
 </script>
+<script src="/motion.js" defer></script>
 </body>
 </html>
