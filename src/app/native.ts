@@ -84,6 +84,15 @@ export const native = {
   },
 };
 
+/** Captures d'écran : les images passent en binaire brut (PNG), sans JSON. */
+export const capture = {
+  take: (id: string, full: boolean) =>
+    isTauri ? invoke<ArrayBuffer>('tab_capture', { id, full }).then((b) => new Uint8Array(b)) : Promise.reject(new Error('Disponible dans l’application')),
+  copy: (png: Uint8Array) => invoke<void>('capture_copy', png),
+  save: (png: Uint8Array) => invoke<string>('capture_save', png),
+  reveal: (path: string) => call<void>('capture_reveal', { path }),
+};
+
 export const win = {
   async current() {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
