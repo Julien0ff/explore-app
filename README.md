@@ -67,7 +67,7 @@ Les installateurs sont produits dans `src-tauri/target/release/bundle/`. Pour un
 Les artefacts de mise à jour signés ne sont produits qu’en CI (`src-tauri/tauri.release.conf.json`). Avant la première release, générez la clé de signature des mises à jour, puis remplacez `pubkey` dans `src-tauri/tauri.conf.json` par la clé publique :
 
 ```bash
-npm run tauri signer generate -- -w ~/.tauri/explore.key
+npm run tauri signer generate -- -w ~/.tauri/explore.key  # déjà fait : la clé publique est dans tauri.conf.json
 ```
 
 Secrets GitHub attendus : `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `EXPLORE_FEEDBACK_WEBHOOK`.
