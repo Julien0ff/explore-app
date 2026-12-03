@@ -25,12 +25,17 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 
-/** Configuration web publique du projet Firebase (pas un secret : la sécurité tient aux règles Firestore). */
+/**
+ * Configuration web publique de l'app « Explore » (projet Firebase lunaverse-88e6c).
+ * Ce n'est pas un secret : elle est lisible dans toute app web, la sécurité tient aux règles Firestore.
+ * Les variables VITE_FIREBASE_* permettent de viser un autre projet.
+ */
+const env = import.meta.env;
 const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
+  apiKey: (env.VITE_FIREBASE_API_KEY as string | undefined) ?? 'AIzaSyDmvjX6wc5OoaG3Eyu2-hq_R3GcbCYBu14',
+  authDomain: (env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined) ?? 'lunaverse-88e6c.firebaseapp.com',
+  projectId: (env.VITE_FIREBASE_PROJECT_ID as string | undefined) ?? 'lunaverse-88e6c',
+  appId: (env.VITE_FIREBASE_APP_ID as string | undefined) ?? '1:1083796264809:web:0fdb6bde9fcfcedc02cff8',
 };
 
 /** Faux si l'app est compilée sans projet Firebase : comptes et synchro masqués. */
