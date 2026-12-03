@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400"><defs><linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#16285a"/><stop offset="1" stop-color="#0a1229"/></linearGradient></defs>
+<rect width="660" height="400" fill="url(#bg)"/><g fill="none" stroke="#7f9bd6" stroke-opacity="0.12" stroke-width="1">
+  <ellipse cx="514.8000000000001" cy="420.0" rx="230.99999999999997" ry="300.0"/><ellipse cx="514.8000000000001" cy="420.0" rx="495.0" ry="300.0"/>
+  <ellipse cx="514.8000000000001" cy="420.0" rx="792.0" ry="300.0"/>
+  <path d="M0 248.0 Q330.0 220.00000000000003 660 248.0M0 320.0 Q330.0 300.0 660 320.0M0 176.0 Q330.0 144.0 660 176.0"/></g>
+<path d="M262 190 H392" stroke="#9fb2d6" stroke-opacity=".55" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" fill="none"/>
+<path d="M386 182 l10 8 -10 8" stroke="#9fb2d6" stroke-opacity=".7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="330" y="330" text-anchor="middle" font-family="Schibsted Grotesk" font-weight="500" font-size="15" fill="#c3cfe6">Glissez Explore dans Applications</text>
+<text x="330" y="352" text-anchor="middle" font-family="Schibsted Grotesk" font-weight="400" font-size="12.5" fill="#7d8fb3">Drag Explore to Applications</text></svg>
