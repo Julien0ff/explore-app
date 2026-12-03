@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Search } from 'lucide-react';
+import { ArrowUpRight, MagnifyingGlass } from '@phosphor-icons/react';
 import { native, type Answer } from '../native';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -80,7 +80,7 @@ function SearchField({ initial, onSubmit, large = false }: { initial: string; on
         large ? 'h-13 px-4' : 'h-11 px-3.5'
       }`}
     >
-      <Search size={large ? 18 : 16} className="shrink-0 text-faint" />
+      <MagnifyingGlass size={large ? 18 : 16} className="shrink-0 text-faint" />
       <input
         ref={input}
         autoFocus={large || !initial}
@@ -365,7 +365,9 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
         )}
 
         {!loading && !state.error && !!data?.length && (
-          <p className="mt-12 text-faint">{t('Résultats fournis par DuckDuckGo.', 'Results provided by DuckDuckGo.')}</p>
+          <p className="mt-12 text-faint">
+            {kind === 'images' ? t('Images fournies par Bing.', 'Images provided by Bing.') : t('Résultats fournis par DuckDuckGo.', 'Results provided by DuckDuckGo.')}
+          </p>
         )}
       </main>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, Clock, CornerDownLeft, Search, SquareStack, Zap } from 'lucide-react';
+import { ArrowElbowDownLeft, BookmarkSimple, Cards, Clock, Lightning, MagnifyingGlass } from '@phosphor-icons/react';
 import { useLibrary } from '../store/library';
 import { useSettings, useT, type ActionId } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -108,14 +108,14 @@ function PaletteBody() {
         out.push({ id: `tab-${tab.id}`, icon: <Favicon url={tab.url} size={14} />, label: title(tab), detail: t('Onglet ouvert', 'Open tab'), run: () => tabs.activate(tab.id) });
     for (const id of Object.keys(ACTION_LABELS) as ActionId[]) {
       const label = ACTION_LABELS[id][lang === 'fr' ? 0 : 1];
-      if (id !== 'commandPalette' && match(label)) out.push({ id: `act-${id}`, icon: <Zap size={14} />, label, hint: prettyCombo(shortcuts[id], lang), run: () => runAction(id, t) });
+      if (id !== 'commandPalette' && match(label)) out.push({ id: `act-${id}`, icon: <Lightning size={14} />, label, hint: prettyCombo(shortcuts[id], lang), run: () => runAction(id, t) });
     }
     if (q) {
       for (const b of bookmarks.filter((b) => !b.folder && match(b.title, b.url)).slice(0, 5))
-        out.push({ id: `bm-${b.id}`, icon: <Bookmark size={14} />, label: b.title, detail: splitForDisplay(b.url).host, run: () => tabs.open(b.url) });
+        out.push({ id: `bm-${b.id}`, icon: <BookmarkSimple size={14} />, label: b.title, detail: splitForDisplay(b.url).host, run: () => tabs.open(b.url) });
       for (const h of history.filter((h) => match(h.title, h.url)).slice(0, 6))
         out.push({ id: `h-${h.id}`, icon: <Clock size={14} />, label: h.title, detail: splitForDisplay(h.url).host, run: () => tabs.open(h.url) });
-      out.push({ id: 'search', icon: <Search size={14} />, label: t(`Rechercher « ${query.trim()} »`, `Search for “${query.trim()}”`), run: () => tabs.go(tabs.open(), query) });
+      out.push({ id: 'search', icon: <MagnifyingGlass size={14} />, label: t(`Rechercher « ${query.trim()} »`, `Search for “${query.trim()}”`), run: () => tabs.go(tabs.open(), query) });
     }
     return out.slice(0, 40);
   }, [query, tabs, title, history, bookmarks, shortcuts, lang, t]);
@@ -133,7 +133,7 @@ function PaletteBody() {
   return (
     <Dialog onClose={() => setPalette(false)} width="w-[560px]" label={t('Palette de commandes', 'Command palette')}>
       <div className="flex items-center gap-2 border-b border-line px-3">
-        <SquareStack size={15} className="text-faint" />
+        <Cards size={15} className="text-faint" />
         <input
           autoFocus
           value={query}
@@ -167,7 +167,7 @@ function PaletteBody() {
             <span className="truncate">{item.label}</span>
             <span className="min-w-0 flex-1 truncate text-faint">{item.detail}</span>
             {item.hint && <kbd className="font-sans text-faint">{item.hint}</kbd>}
-            {i === selected && !item.hint && <CornerDownLeft size={13} className="text-faint" />}
+            {i === selected && !item.hint && <ArrowElbowDownLeft size={13} className="text-faint" />}
           </button>
         ))}
       </div>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { CaretDown, CaretUp, X } from '@phosphor-icons/react';
 import { native, type TabRect } from '../native';
 import { useT } from '../store/settings';
 import { useTabs, type Tab } from '../store/tabs';
@@ -63,10 +63,10 @@ function FindBar({ tabId }: { tabId: string }) {
         className="field h-7 max-w-72"
       />
       <button className="btn-icon" title={t('Précédent', 'Previous')} onClick={() => find(true)}>
-        <ChevronUp size={15} />
+        <CaretUp size={15} />
       </button>
       <button className="btn-icon" title={t('Suivant', 'Next')} onClick={() => find(false)}>
-        <ChevronDown size={15} />
+        <CaretDown size={15} />
       </button>
       <div className="flex-1" />
       <button className="btn-icon" title={t('Fermer', 'Close')} onClick={() => setFind(false)}>

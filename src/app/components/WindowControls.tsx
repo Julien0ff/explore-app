@@ -1,4 +1,4 @@
-import { Minus, Square, X } from 'lucide-react';
+import { Minus, Square, X } from '@phosphor-icons/react';
 import { win } from '../native';
 import { useSettings, useT } from '../store/settings';
 
@@ -24,13 +24,13 @@ export function WindowControls({ side }: { side: 'start' | 'end' }) {
   return (
     <div className="flex h-full items-stretch">
       <button aria-label={t('Réduire', 'Minimize')} onClick={() => win.minimize()} className="flex w-11 items-center justify-center text-muted hover:bg-hover hover:text-fg">
-        <Minus size={15} strokeWidth={1.5} />
+        <Minus size={15} />
       </button>
       <button aria-label={t('Agrandir', 'Maximize')} onClick={() => win.toggleMaximize()} className="flex w-11 items-center justify-center text-muted hover:bg-hover hover:text-fg">
-        <Square size={12} strokeWidth={1.5} />
+        <Square size={12} />
       </button>
       <button aria-label={t('Fermer', 'Close')} onClick={() => win.close()} className="flex w-11 items-center justify-center text-muted hover:bg-[#c42b1c] hover:text-white">
-        <X size={16} strokeWidth={1.5} />
+        <X size={16} />
       </button>
     </div>
   );
