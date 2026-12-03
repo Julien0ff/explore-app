@@ -1,5 +1,6 @@
 rules_version = '2';
 
+// Projet Firebase lunaverse-88e6c, partagé avec le site lunaverse.
 // Explore : chaque compte ne voit et ne modifie que son propre dossier users/{uid}.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -17,9 +18,13 @@ service cloud.firestore {
         && request.resource.data.url is string && request.resource.data.url.size() <= 4096
         && request.resource.data.title is string && request.resource.data.title.size() <= 1024;
     }
-    // Tout le reste est fermé.
-    match /{document=**} {
-      allow read, write: if false;
+
+    // --- Projet lunaverse : règles existantes, reprises telles quelles. ---
+    match /avis/{avisId} {
+      allow read, write: if true;
+    }
+    match /team/{document} {
+      allow read, write: if true;
     }
   }
 }
