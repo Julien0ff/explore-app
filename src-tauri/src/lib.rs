@@ -1,4 +1,3 @@
-mod auth;
 mod presence;
 mod proxy;
 mod search;
@@ -25,6 +24,14 @@ async fn import_bookmarks_file(app: tauri::AppHandle) -> Option<String> {
         .into_path()
         .ok()?;
     std::fs::read_to_string(path).ok()
+}
+
+static PENDING_LINKS: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::new());
+
+/// Liens explore:// reçus avant que l'interface écoute (lancement par un lien).
+#[tauri::command]
+fn take_deep_links() -> Vec<String> {
+    std::mem::take(&mut *PENDING_LINKS.lock())
 }
 
 /// Fond bleu nuit de la fenêtre, le même que l'écran de lancement : pas d'éclair blanc à l'ouverture.
@@ -80,6 +87,10 @@ pub fn run() {
             // Liens explore:// (au lancement ou depuis une autre instance).
             #[cfg(any(windows, target_os = "linux"))]
             let _ = app.deep_link().register_all();
+            // Lancé par un lien (connexion revenue du navigateur…) : l'interface le récupère à son démarrage.
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                PENDING_LINKS.lock().extend(urls.iter().map(ToString::to_string));
+            }
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
                 for url in event.urls() {
@@ -111,7 +122,7 @@ pub fn run() {
             services::feedback_send,
             vault::vault_load,
             vault::vault_save,
-            auth::auth_prepare,
+            take_deep_links,
             presence::presence_set,
             import_bookmarks_file,
         ])

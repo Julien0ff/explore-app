@@ -34,4 +34,5 @@ jobs:
             if (-not $p.WaitForExit(90000)) { "phase $phase timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
             "phase $phase exit code: $($p.ExitCode)" | Add-Content $log
           }
-          Get-Content $log | ForEach-Object { Write-Output "::notice title=smoke::$_" }
+          # Une seule annotation (GitHub n'en garde que 10 par étape) ; %0A = retour à la ligne.
+          Write-Output ("::notice title=smoke::" + ((Get-Content $log) -join '%0A'))

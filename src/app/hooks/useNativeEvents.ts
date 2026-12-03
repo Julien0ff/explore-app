@@ -48,12 +48,14 @@ export function useNativeEvents() {
         if (d.state === 'progressing') useUi.getState().setPanel('downloads');
         if (d.state === 'completed') useUi.getState().notify(t(`Téléchargé : ${d.filename}`, `Downloaded: ${d.filename}`));
       }),
-      on('auth:callback', handleAuth),
-      on('deep-link', (url) => {
-        if (url.startsWith('explore://auth')) handleAuth(url);
-        else if (/^https?:/.test(url)) tabs().open(url);
-      }),
+      on('deep-link', openLink),
     ];
+    void native.pendingLinks().then((urls) => urls.forEach(openLink));
+
+    function openLink(url: string) {
+      if (url.startsWith('explore://auth')) void handleAuth(url);
+      else if (/^https?:/.test(url)) tabs().open(url);
+    }
 
     async function handleAuth(href: string) {
       try {

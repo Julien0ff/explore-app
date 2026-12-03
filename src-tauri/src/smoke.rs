@@ -25,7 +25,7 @@ pub fn spawn(app: &AppHandle) {
             let _ = writeln!(f, "{line}");
         }
     };
-    for event in ["tab:loading", "tab:loaded", "tab:title", "auth:callback", "smoke:ui"] {
+    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui"] {
         let log = log.clone();
         app.listen_any(event, move |e| log(format!("{event} {}", e.payload())));
     }
@@ -52,6 +52,10 @@ pub fn spawn(app: &AppHandle) {
         }
         // Chemin réel : l'interface ouvre l'onglet elle-même.
         let _ = app.emit("deep-link", "https://example.net/");
+        // Retour de connexion d'un autre site (state inconnu) : l'interface doit le refuser.
+        let _ = app.emit("deep-link", "explore://auth?state=autre&access_token=faux");
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        ui(READ_UI);
         for kind in ["images", "videos", "news"] {
             let k = serde_json::from_value(serde_json::json!(kind)).expect("type");
             let n = crate::search::search_vertical("chat".into(), k, None).await.len();

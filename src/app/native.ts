@@ -57,7 +57,8 @@ export const native = {
   },
   weather: () => call<Weather | null>('weather', undefined, null),
   feedback: (message: string) => call<void>('feedback_send', { message }),
-  authRedirect: () => call<string>('auth_prepare', undefined, `${location.origin}/auth/callback`),
+  /** Liens explore:// reçus au lancement, avant que l'interface écoute. */
+  pendingLinks: () => call<string[]>('take_deep_links', undefined, []),
   presence: (enabled: boolean) => call<void>('presence_set', { enabled }),
   importBookmarks: () => call<string | null>('import_bookmarks_file', undefined, null),
 
@@ -103,7 +104,6 @@ export type NativeEvents = {
   'tab:shortcut': string;
   download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed' };
   'shield:stats': number;
-  'auth:callback': string;
   'deep-link': string;
 };
 
