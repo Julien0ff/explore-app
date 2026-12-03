@@ -17,8 +17,8 @@ export function Dialog({ children, onClose, width = 'w-[420px]', label }: { chil
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal aria-label={label} className={`float pop max-w-[calc(100vw-32px)] ${width}`}>
+    <div className="fade-in fixed inset-0 z-50 flex items-start justify-center bg-black/35 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal aria-label={label} className={`float dialog-in max-w-[calc(100vw-32px)] ${width}`}>
         {children}
       </div>
     </div>
@@ -73,7 +73,7 @@ export function Toast() {
   }, [toast]);
   if (!toast || hidden === toast.key) return null;
   return (
-    <div key={toast.key} role="status" className="float pop fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 px-4 py-2">
+    <div key={toast.key} role="status" className="float toast-in fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 px-4 py-2">
       {toast.text}
     </div>
   );

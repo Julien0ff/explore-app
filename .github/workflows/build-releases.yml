@@ -44,11 +44,17 @@ jobs:
 
       - run: npm ci
 
+      # Clé de signature des mises à jour : retire les retours à la ligne qu'un copier-coller
+      # ajoute souvent au secret (sinon : « Invalid symbol 10 » au moment de signer).
+      - name: Signing key
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: echo "TAURI_SIGNING_PRIVATE_KEY=$(printf '%s' "$KEY" | tr -d '\r\n ')" >> "$GITHUB_ENV"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Signature des mises à jour (générée avec `npm run tauri signer generate`).
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Webhook des suggestions, côté Rust. (Le projet Firebase est déjà dans le code.)
           EXPLORE_FEEDBACK_WEBHOOK: ${{ secrets.EXPLORE_FEEDBACK_WEBHOOK }}

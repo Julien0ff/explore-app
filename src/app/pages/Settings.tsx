@@ -8,6 +8,7 @@ import { ACTION_LABELS } from '../lib/actions';
 import { comboFromEvent, prettyCombo } from '../lib/keys';
 import { SEARCH_ENGINES, type SearchEngine } from '../lib/url';
 import { signOut } from 'firebase/auth';
+import { Select } from '../components/Select';
 import { auth, cloudConfigured } from '../lib/cloud';
 import { THEMES } from '../lib/theme';
 import { Switch } from '../components/SidePanel';
@@ -23,18 +24,6 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </div>
       <div className="shrink-0">{children}</div>
     </div>
-  );
-}
-
-function Select<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
-  return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className="field h-8 w-48 cursor-default">
-      {options.map(([v, l]) => (
-        <option key={v} value={v}>
-          {l}
-        </option>
-      ))}
-    </select>
   );
 }
 
@@ -70,9 +59,16 @@ function ShortcutInput({ id }: { id: ActionId }) {
             setRecording(false);
           }
         }}
-        className={`h-8 w-40 rounded-ctl border px-2.5 text-left ${recording ? 'border-accent text-muted' : 'border-line text-fg hover:border-line-strong'}`}
+        className={`h-8 w-44 truncate rounded-ctl border px-2.5 text-left whitespace-nowrap transition-colors ${recording ? 'border-accent text-muted' : 'border-line text-fg hover:border-line-strong'}`}
       >
-        {recording ? t('Appuyez sur Ctrl + touche…', 'Press Ctrl + key…') : prettyCombo(shortcuts[id], language)}
+        {recording ? (
+          <span className="flex items-center gap-2">
+            <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-accent" />
+            {t('Ctrl + touche…', 'Ctrl + key…')}
+          </span>
+        ) : (
+          prettyCombo(shortcuts[id], language)
+        )}
       </button>
     </div>
   );
@@ -103,7 +99,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
           </button>
         ))}
       </nav>
-      <section className="min-w-0 flex-1 pt-[52px]">
+      <section key={section} className="rise min-w-0 flex-1 pt-[52px]">
         {section === 'general' && (
           <>
             <Row label={t('Langue', 'Language')}>
@@ -196,7 +192,17 @@ export default function SettingsPage({ section: initial }: { section: string | n
             </Row>
             <Row label={t("Taille du texte de l'interface", 'Interface text size')}>
               <div className="flex items-center gap-3">
-                <input type="range" min={12} max={16} step={0.5} value={s.fontSize} onChange={(e) => s.set({ fontSize: Number(e.target.value) })} className="w-36 accent-[var(--accent)]" />
+                <input
+                  type="range"
+                  min={12}
+                  max={16}
+                  step={0.5}
+                  value={s.fontSize}
+                  onChange={(e) => s.set({ fontSize: Number(e.target.value) })}
+                  aria-label={t("Taille du texte de l'interface", 'Interface text size')}
+                  className="range w-36"
+                  style={{ '--fill': `${((s.fontSize - 12) / 4) * 100}%` } as React.CSSProperties}
+                />
                 <span className="w-10 text-muted tabular-nums">{s.fontSize}px</span>
               </div>
             </Row>

@@ -38,7 +38,7 @@ function InternalPage({ tab }: { tab: Tab }) {
     }
   })();
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-base">
+    <div key={page?.page ?? 'newtab'} className="page-in absolute inset-0 overflow-y-auto bg-base">
       <Suspense fallback={null}>{content}</Suspense>
     </div>
   );

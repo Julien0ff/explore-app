@@ -1,6 +1,6 @@
 [package]
 name = "explore"
-version = "2.0.0"
+version = "2.0.1"
 description = "Explore — navigateur léger"
 authors = ["Foxy"]
 license = "GPL-3.0"

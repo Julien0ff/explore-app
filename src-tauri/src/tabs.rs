@@ -112,8 +112,11 @@ fn filename_from(url: &Url, suggested: &Path) -> String {
         .replace(['/', '\\'], "_")
 }
 
+/// Asynchrone : sous Windows, créer une webview depuis une commande synchrone bloque le fil
+/// principal (WebView2 attend la boucle de messages que la commande occupe). Tout se figeait alors :
+/// la page ne chargeait pas et les boutons de la fenêtre ne répondaient plus.
 #[tauri::command]
-pub fn tab_open(app: AppHandle, tabs: State<Tabs>, id: String, url: String, private: bool) -> Result<(), String> {
+pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: String, private: bool) -> Result<(), String> {
     let url = Url::parse(&url).map_err(|e| e.to_string())?;
     let window = app.get_window("main").ok_or("fenêtre introuvable")?;
 

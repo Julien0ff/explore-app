@@ -15,7 +15,7 @@ export function SidePanel() {
   const t = useT();
   if (panel !== 'downloads' && panel !== 'shield') return null;
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-line bg-surface" aria-label={panel}>
+    <aside className="panel-in flex w-80 shrink-0 flex-col border-l border-line bg-surface" aria-label={panel}>
       <header className="flex h-11 shrink-0 items-center justify-between pr-2 pl-4">
         <h2 className="font-medium">{panel === 'downloads' ? t('Téléchargements', 'Downloads') : t('Bouclier', 'Shield')}</h2>
         <button className="btn-icon" onClick={() => setPanel(null)} title={t('Fermer', 'Close')}>
