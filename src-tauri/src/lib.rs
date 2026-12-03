@@ -1,0 +1,112 @@
+mod auth;
+mod presence;
+mod proxy;
+mod search;
+mod services;
+mod shield;
+mod tabs;
+mod vault;
+
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+use tauri::{Emitter, LogicalPosition, Manager, Url, WebviewBuilder, WebviewUrl};
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_dialog::DialogExt;
+
+/// Ouvre un sélecteur de fichier et renvoie le contenu d'un export de favoris (HTML).
+#[tauri::command]
+async fn import_bookmarks_file(app: tauri::AppHandle) -> Option<String> {
+    let path = app
+        .dialog()
+        .file()
+        .add_filter("Favoris HTML", &["html", "htm"])
+        .blocking_pick_file()?
+        .into_path()
+        .ok()?;
+    std::fs::read_to_string(path).ok()
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+
+            // Bouclier + proxy local, démarrés avant toute webview.
+            let shield = Arc::new(shield::Shield::load(data_dir));
+            let proxy_addr = proxy::start(shield.clone())?;
+            let proxy_url = Url::parse(&format!("http://{proxy_addr}"))?;
+            tauri::async_runtime::spawn({
+                let shield = shield.clone();
+                async move { shield.refresh().await }
+            });
+            shield::spawn_stats(app.handle().clone(), shield.clone());
+            app.manage(shield);
+            app.manage(tabs::Tabs::new(proxy_url.clone()));
+
+            let presence = Arc::new(AtomicBool::new(false));
+            presence::spawn(presence.clone());
+            app.manage(presence::Presence(presence));
+
+            // Fenêtre sans décorations : la barre de titre est dessinée par l'interface.
+            let window = tauri::window::WindowBuilder::new(app, "main")
+                .title("Explore")
+                .inner_size(1280.0, 820.0)
+                .min_inner_size(760.0, 480.0)
+                .decorations(false)
+                .build()?;
+            let ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
+                .proxy_url(proxy_url)
+                .auto_resize();
+            window.add_child(ui, LogicalPosition::new(0.0, 0.0), window.inner_size()?)?;
+
+            // Liens explore:// (au lancement ou depuis une autre instance).
+            #[cfg(any(windows, target_os = "linux"))]
+            let _ = app.deep_link().register_all();
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                for url in event.urls() {
+                    let _ = handle.emit("deep-link", url.to_string());
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            tabs::tab_open,
+            tabs::tab_navigate,
+            tabs::tab_close,
+            tabs::tab_url,
+            tabs::tabs_layout,
+            tabs::tab_action,
+            tabs::clear_browsing_data,
+            shield::shield_info,
+            shield::shield_set_enabled,
+            shield::shield_block_domain,
+            shield::shield_unblock_domain,
+            shield::vpn_set,
+            shield::vpn_ping,
+            search::search_web,
+            search::search_vertical,
+            search::search_suggest,
+            services::weather,
+            services::feedback_send,
+            vault::vault_load,
+            vault::vault_save,
+            auth::auth_prepare,
+            presence::presence_set,
+            import_bookmarks_file,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement d'Explore");
+}

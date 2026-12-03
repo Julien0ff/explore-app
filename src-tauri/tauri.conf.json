@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Explore",
+  "version": "../package.json",
+  "identifier": "com.explore.browser",
+  "build": {
+    "beforeDevCommand": "npm run dev:web",
+    "devUrl": "http://localhost:3002",
+    "beforeBuildCommand": "npm run build:web",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://*.supabase.co wss://*.supabase.co"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "appimage", "deb"],
+    "createUpdaterArtifacts": true,
+    "category": "Productivity",
+    "shortDescription": "Navigateur web léger",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    },
+    "macOS": { "minimumSystemVersion": "14.0" }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": { "schemes": ["explore"] }
+    },
+    "updater": {
+      "endpoints": ["https://github.com/Julien0ff/explore-app/releases/latest/download/latest.json"],
+      "pubkey": "REMPLACER_PAR_LA_CLE_PUBLIQUE_GENEREE_AVEC_tauri_signer_generate"
+    }
+  }
+}

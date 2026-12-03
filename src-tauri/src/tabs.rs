@@ -1,0 +1,393 @@
+//! Onglets : chaque onglet est une webview native enfant de la fenêtre principale.
+//!
+//! L'interface (webview `ui`) calcule la zone de contenu et appelle `tabs_layout`
+//! avec la liste des onglets visibles et leur rectangle ; les autres sont masqués.
+//! Les pages internes (`explore://…`) sont rendues par l'interface, pas ici.
+
+use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, State, Url, Webview,
+    WebviewBuilder, WebviewUrl,
+};
+
+struct Tab {
+    webview: Webview,
+    visible: bool,
+}
+
+pub struct Tabs {
+    tabs: Mutex<HashMap<String, Tab>>,
+    proxy: Url,
+}
+
+impl Tabs {
+    pub fn new(proxy: Url) -> Self {
+        Self { tabs: Mutex::new(HashMap::new()), proxy }
+    }
+}
+
+#[derive(Clone, Serialize)]
+struct TabPayload {
+    id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+struct OpenRequest {
+    url: String,
+    opener: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadPayload {
+    url: String,
+    path: Option<String>,
+    filename: String,
+    state: &'static str,
+}
+
+/// Raccourcis clavier relayés depuis les pages web vers l'interface.
+/// Sans IPC : la page appelle `window.open("explore://shortcut/…")`, que
+/// `on_new_window` intercepte et refuse.
+const SHORTCUT_BRIDGE: &str = r#"
+(() => {
+  const keys = new Set(['t','w','l','k','n','d','h','j','r','1','2','3','4','5','6','7','8','9','tab']);
+  const shiftKeys = new Set(['t','p','r','e','tab','b','s']);
+  addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (e.shiftKey ? !shiftKeys.has(key) : !keys.has(key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const combo = [e.ctrlKey && 'ctrl', e.metaKey && 'meta', e.shiftKey && 'shift', key].filter(Boolean).join('+');
+    window.open('explore://shortcut/' + combo);
+  }, true);
+})();
+"#;
+
+fn label(id: &str) -> String {
+    let clean: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    format!("tab-{clean}")
+}
+
+fn emit<S: Serialize + Clone>(app: &AppHandle, event: &str, payload: S) {
+    let _ = app.emit(event, payload);
+}
+
+fn unique_path(dir: &Path, name: &str) -> PathBuf {
+    let candidate = dir.join(name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (name.to_string(), String::new()),
+    };
+    (1..)
+        .map(|n| dir.join(format!("{stem} ({n}){ext}")))
+        .find(|p| !p.exists())
+        .expect("suite infinie")
+}
+
+fn filename_from(url: &Url, suggested: &Path) -> String {
+    suggested
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| !n.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            url.path_segments()
+                .and_then(|mut s| s.next_back().map(str::to_string))
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_else(|| "telechargement".into())
+        .replace(['/', '\\'], "_")
+}
+
+#[tauri::command]
+pub fn tab_open(app: AppHandle, tabs: State<Tabs>, id: String, url: String, private: bool) -> Result<(), String> {
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    let window = app.get_window("main").ok_or("fenêtre introuvable")?;
+
+    let mut builder = WebviewBuilder::new(label(&id), WebviewUrl::External(url))
+        .proxy_url(tabs.proxy.clone())
+        .incognito(private)
+        .initialization_script(SHORTCUT_BRIDGE)
+        .on_page_load({
+            let (app, id) = (app.clone(), id.clone());
+            move |_, payload| {
+                let event = match payload.event() {
+                    PageLoadEvent::Started => "tab:loading",
+                    PageLoadEvent::Finished => "tab:loaded",
+                };
+                emit(&app, event, TabPayload { id: id.clone(), url: Some(payload.url().to_string()), title: None });
+            }
+        })
+        .on_document_title_changed({
+            let (app, id) = (app.clone(), id.clone());
+            move |webview, title| {
+                // Les SPA (YouTube…) changent d'URL sans recharger : on la relit ici.
+                let url = webview.url().ok().map(|u| u.to_string());
+                emit(&app, "tab:title", TabPayload { id: id.clone(), url, title: Some(title) });
+            }
+        })
+        .on_navigation({
+            let (app, id) = (app.clone(), id.clone());
+            move |url| {
+                if url.scheme() == "explore" {
+                    emit(&app, "tab:internal", TabPayload { id: id.clone(), url: Some(url.to_string()), title: None });
+                    return false;
+                }
+                true
+            }
+        })
+        .on_new_window({
+            let (app, id) = (app.clone(), id.clone());
+            move |url, _| {
+                if let Some(combo) = url.as_str().strip_prefix("explore://shortcut/") {
+                    emit(&app, "tab:shortcut", combo.to_string());
+                } else {
+                    emit(&app, "tab:open", OpenRequest { url: url.to_string(), opener: id.clone() });
+                }
+                NewWindowResponse::Deny
+            }
+        })
+        .on_download({
+            let app = app.clone();
+            move |_, event| {
+                match event {
+                    DownloadEvent::Requested { url, destination } => {
+                        let dir = app.path().download_dir().unwrap_or_else(|_| std::env::temp_dir());
+                        let filename = filename_from(&url, destination);
+                        *destination = unique_path(&dir, &filename);
+                        emit(&app, "download", DownloadPayload {
+                            url: url.to_string(),
+                            path: Some(destination.to_string_lossy().into()),
+                            filename,
+                            state: "progressing",
+                        });
+                    }
+                    DownloadEvent::Finished { url, path, success } => {
+                        let filename = path
+                            .as_ref()
+                            .and_then(|p| p.file_name())
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        emit(&app, "download", DownloadPayload {
+                            url: url.to_string(),
+                            path: path.map(|p| p.to_string_lossy().into()),
+                            filename,
+                            state: if success { "completed" } else { "failed" },
+                        });
+                    }
+                    _ => {}
+                }
+                true
+            }
+        });
+
+    // Profil web séparé de celui de l'interface : effacer les données de
+    // navigation ne touche pas aux réglages de l'application.
+    if !private {
+        if let Ok(dir) = app.path().app_data_dir() {
+            builder = builder.data_directory(dir.join("web"));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            builder = builder.data_store_identifier(*b"explore-web-prof");
+        }
+    }
+
+    let webview = window
+        .add_child(builder, LogicalPosition::new(0.0, 0.0), LogicalSize::new(1.0, 1.0))
+        .map_err(|e| e.to_string())?;
+    let _ = webview.hide();
+    tabs.tabs.lock().insert(id, Tab { webview, visible: false });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn tab_navigate(tabs: State<Tabs>, id: String, url: String) -> Result<(), String> {
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    let guard = tabs.tabs.lock();
+    let tab = guard.get(&id).ok_or("onglet inconnu")?;
+    tab.webview.navigate(url).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn tab_close(tabs: State<Tabs>, id: String) {
+    if let Some(tab) = tabs.tabs.lock().remove(&id) {
+        let _ = tab.webview.close();
+    }
+}
+
+#[tauri::command]
+pub fn tab_url(tabs: State<Tabs>, id: String) -> Option<String> {
+    tabs.tabs.lock().get(&id)?.webview.url().ok().map(|u| u.to_string())
+}
+
+#[derive(Deserialize)]
+pub struct TabRect {
+    id: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+/// Affiche les onglets listés aux positions données et masque tous les autres.
+#[tauri::command]
+pub fn tabs_layout(tabs: State<Tabs>, visible: Vec<TabRect>) {
+    let mut guard = tabs.tabs.lock();
+    for (id, tab) in guard.iter_mut() {
+        match visible.iter().find(|r| &r.id == id) {
+            Some(r) => {
+                let _ = tab.webview.set_bounds(Rect {
+                    position: LogicalPosition::new(r.x, r.y).into(),
+                    size: LogicalSize::new(r.width.max(1.0), r.height.max(1.0)).into(),
+                });
+                if !tab.visible {
+                    let _ = tab.webview.show();
+                    tab.visible = true;
+                }
+            }
+            None if tab.visible => {
+                let _ = tab.webview.hide();
+                tab.visible = false;
+            }
+            None => {}
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum TabAction {
+    Back,
+    Forward,
+    Reload,
+    Stop,
+    Focus,
+    Devtools,
+    Zoom { level: f64 },
+    Mute { muted: bool },
+    PictureInPicture,
+    Reader { dark: bool },
+    Find { query: String, backwards: bool },
+}
+
+const READER_SCRIPT: &str = r#"
+(() => {
+  const root = document.querySelector('article') || document.querySelector('[role="main"]') || document.querySelector('main') || document.body;
+  const clone = root.cloneNode(true);
+  clone.querySelectorAll('script,style,iframe,nav,aside,form,button,[aria-hidden="true"]').forEach((n) => n.remove());
+  const title = document.title;
+  document.documentElement.innerHTML = '<head><meta charset="utf-8"><title></title></head><body><main></main></body>';
+  document.title = title;
+  const style = document.createElement('style');
+  style.textContent = `
+    :root { color-scheme: __SCHEME__; }
+    body { margin: 0; background: __BG__; color: __FG__; font: 19px/1.65 Charter, 'Iowan Old Style', Georgia, serif; }
+    main { max-width: 68ch; margin: 0 auto; padding: 72px 24px 120px; }
+    h1 { font: 600 2.1em/1.2 system-ui, sans-serif; letter-spacing: -0.01em; margin: 0 0 1.2em; }
+    img, video, figure { max-width: 100%; height: auto; }
+    a { color: inherit; }
+    pre, code { font-size: 0.85em; }`;
+  document.head.appendChild(style);
+  const main = document.querySelector('main');
+  const h1 = document.createElement('h1');
+  h1.textContent = title;
+  main.append(h1, ...clone.childNodes);
+})();
+"#;
+
+#[tauri::command]
+pub fn tab_action(tabs: State<Tabs>, id: String, action: TabAction) -> Result<(), String> {
+    let guard = tabs.tabs.lock();
+    let wv = &guard.get(&id).ok_or("onglet inconnu")?.webview;
+    let result = match action {
+        TabAction::Back => wv.eval("history.back()"),
+        TabAction::Forward => wv.eval("history.forward()"),
+        TabAction::Reload => wv.reload(),
+        TabAction::Stop => wv.eval("window.stop()"),
+        TabAction::Focus => wv.set_focus(),
+        TabAction::Devtools => {
+            wv.open_devtools();
+            Ok(())
+        }
+        TabAction::Zoom { level } => wv.set_zoom(level.clamp(0.25, 5.0)),
+        TabAction::Mute { muted } => wv.eval(format!(
+            "(() => {{ const m = {muted}; window.__exploreMuted = m; \
+             const apply = () => document.querySelectorAll('video,audio').forEach(e => e.muted = m); apply(); \
+             if (!window.__exploreMuteObs) {{ window.__exploreMuteObs = new MutationObserver(() => window.__exploreMuted && apply()); \
+             window.__exploreMuteObs.observe(document.documentElement, {{ childList: true, subtree: true }}); }} }})()"
+        )),
+        TabAction::PictureInPicture => wv.eval(
+            "(async () => { const v = [...document.querySelectorAll('video')].find(v => !v.paused) || document.querySelector('video'); \
+             if (!v) return; try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); \
+             else if (v.requestPictureInPicture) await v.requestPictureInPicture(); \
+             else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('picture-in-picture'); } catch (e) {} })()",
+        ),
+        TabAction::Reader { dark } => {
+            let (scheme, bg, fg) = if dark { ("dark", "#161616", "#e4e4e1") } else { ("light", "#fbfbf9", "#1c1c1a") };
+            wv.eval(READER_SCRIPT.replace("__SCHEME__", scheme).replace("__BG__", bg).replace("__FG__", fg))
+        }
+        TabAction::Find { query, backwards } => {
+            let query = serde_json::to_string(&query).unwrap_or_default();
+            wv.eval(format!("window.find({query}, false, {backwards}, true)"))
+        }
+    };
+    result.map_err(|e| e.to_string())
+}
+
+/// Efface cookies, cache et stockage des sites (pas les réglages de l'app).
+#[tauri::command]
+pub fn clear_browsing_data(app: AppHandle, tabs: State<Tabs>) -> Result<(), String> {
+    let guard = tabs.tabs.lock();
+    if let Some(tab) = guard.values().next() {
+        return tab.webview.clear_all_browsing_data().map_err(|e| e.to_string());
+    }
+    drop(guard);
+    // Aucun onglet web ouvert : on supprime directement le profil sur disque.
+    if let Ok(dir) = app.path().app_data_dir() {
+        let _ = std::fs::remove_dir_all(dir.join("web"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_are_sanitized() {
+        assert_eq!(label("abc-1"), "tab-abc-1");
+        assert_eq!(label("a/b c"), "tab-abc");
+    }
+
+    #[test]
+    fn download_names() {
+        let url = Url::parse("https://x.org/files/report.pdf?dl=1").unwrap();
+        assert_eq!(filename_from(&url, Path::new("")), "report.pdf");
+        assert_eq!(filename_from(&url, Path::new("/tmp/Suggested.zip")), "Suggested.zip");
+        let bare = Url::parse("https://x.org/").unwrap();
+        assert_eq!(filename_from(&bare, Path::new("")), "telechargement");
+    }
+
+    #[test]
+    fn unique_paths_do_not_overwrite() {
+        let dir = std::env::temp_dir().join(format!("explore-dl-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), "").unwrap();
+        assert_eq!(unique_path(&dir, "a.txt"), dir.join("a (1).txt"));
+        assert_eq!(unique_path(&dir, "b.txt"), dir.join("b.txt"));
+    }
+}
