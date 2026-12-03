@@ -1,6 +1,6 @@
 # Explore
 
-Navigateur web léger pour Windows, macOS et Linux. L'interface est en React, le reste en Rust avec [Tauri 2](https://tauri.app) : Explore utilise le moteur web du système au lieu d'embarquer Chromium.
+Navigateur web léger pour Windows, macOS et Linux. Site : [explore.thefoxy.me](https://explore.thefoxy.me). L'interface est en React, le reste en Rust avec [Tauri 2](https://tauri.app) : Explore utilise le moteur web du système au lieu d'embarquer Chromium.
 
 | | Explore 1.x (Electron) | Explore 2 (Tauri) |
 | --- | --- | --- |
@@ -110,6 +110,7 @@ src-tauri/src/
   auth.rs           Retour de connexion Supabase (port 36963)
   presence.rs       Statut Discord
 src/legacy/         Ancienne interface, utilisée seulement par l'app mobile
+website/            Site explore.thefoxy.me (HTML et CSS statiques, publié sur Netlify)
 ```
 
 L'interface est une webview, chaque onglet en est une autre, superposée à la zone de contenu. L'interface mesure cette zone et appelle `tabs_layout`. Quand un dialogue ou un menu recouvre la page, les onglets sont masqués le temps qu'il reste ouvert. Les pages internes (`explore://…`) sont rendues par l'interface.
