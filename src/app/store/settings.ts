@@ -7,12 +7,12 @@ export type TabPosition = 'left' | 'right' | 'top' | 'bottom';
 export type Language = 'fr' | 'en';
 
 export const ACCENTS = {
-  brass: { fr: 'Laiton', en: 'Brass', dark: '#c9a24b', light: '#8c6a1c' },
-  blue: { fr: 'Bleu', en: 'Blue', dark: '#7aa2f7', light: '#2f5fd0' },
-  green: { fr: 'Vert', en: 'Green', dark: '#7fbf8e', light: '#2f7d4a' },
+  explore: { fr: 'Bleu Explore', en: 'Explore blue', dark: '#5b95ff', light: '#1f5ad6' },
+  lagoon: { fr: 'Lagon', en: 'Lagoon', dark: '#4cc3d6', light: '#0d7a8f' },
+  green: { fr: 'Vert', en: 'Green', dark: '#6fcf97', light: '#1f7a45' },
   violet: { fr: 'Violet', en: 'Violet', dark: '#a99cf0', light: '#5b45c9' },
-  red: { fr: 'Rouge', en: 'Red', dark: '#ec7f76', light: '#b8362e' },
-  slate: { fr: 'Ardoise', en: 'Slate', dark: '#b7bcc6', light: '#4a5160' },
+  amber: { fr: 'Ambre', en: 'Amber', dark: '#e9b04f', light: '#9a6510' },
+  red: { fr: 'Corail', en: 'Coral', dark: '#f0806f', light: '#b8362e' },
 } as const;
 export type Accent = keyof typeof ACCENTS;
 
@@ -55,7 +55,7 @@ export const DEFAULT_SHORTCUTS: Record<ActionId, string> = {
 };
 
 export type QuickLink = { id: string; title: string; url: string };
-export type Widget = 'quicklinks' | 'weather' | 'notes' | 'shield';
+export type Widget = 'clock' | 'quicklinks' | 'weather' | 'notes' | 'shield';
 
 export type Settings = {
   language: Language;
@@ -74,7 +74,7 @@ export type Settings = {
   cloudSync: boolean;
   restoreTabs: boolean;
   readerDark: boolean;
-  labs: { splitView: boolean; exploreSearch: boolean };
+  labs: { splitView: boolean };
   onboarded: boolean;
   widgets: Widget[];
   quickLinks: QuickLink[];
@@ -86,7 +86,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 export const DEFAULT_SETTINGS: Settings = {
   language: typeof navigator !== 'undefined' && !navigator.language.startsWith('fr') ? 'en' : 'fr',
   mode: 'dark',
-  accent: 'brass',
+  accent: 'explore',
   themeId: null,
   fontSize: 13,
   tabPosition: 'left',
@@ -94,15 +94,15 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarCollapsed: false,
   windowStyle: isMac ? 'mac' : 'windows',
   showBookmarksBar: false,
-  searchEngine: 'google',
+  searchEngine: 'explore',
   shortcuts: DEFAULT_SHORTCUTS,
   discordPresence: true,
   cloudSync: true,
   restoreTabs: true,
   readerDark: true,
-  labs: { splitView: false, exploreSearch: false },
+  labs: { splitView: false },
   onboarded: false,
-  widgets: ['quicklinks', 'weather', 'shield'],
+  widgets: ['clock', 'quicklinks', 'weather', 'shield'],
   quickLinks: [
     { id: 'yt', title: 'YouTube', url: 'https://www.youtube.com' },
     { id: 'wiki', title: 'Wikipédia', url: 'https://fr.wikipedia.org' },
@@ -129,7 +129,9 @@ export const useSettings = create<SettingsStore>()(
       version: 1,
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Settings>;
-        return { ...current, ...p, shortcuts: { ...DEFAULT_SHORTCUTS, ...p.shortcuts }, labs: { ...current.labs, ...p.labs } };
+        // Les accents de la 2.0 (laiton, ardoise…) n'existent plus : retour au bleu Explore.
+        const accent = p.accent && p.accent in ACCENTS ? p.accent : current.accent;
+        return { ...current, ...p, accent, shortcuts: { ...DEFAULT_SHORTCUTS, ...p.shortcuts }, labs: { ...current.labs, ...p.labs } };
       },
     },
   ),

@@ -17,6 +17,7 @@ Navigateur web léger pour Windows, macOS et Linux. L'interface est en React, le
 - VPN : routage des onglets via un proxy du pays choisi, avec la latence réelle de chaque serveur
 - Favoris avec dossiers, barre de favoris, import depuis Chrome, Firefox, Edge ou Safari (export HTML)
 - Historique, téléchargements, gestionnaire de mots de passe, mode lecture, vidéo en incrustation, recherche dans la page, zoom
+- Explore Recherche : résultats DuckDuckGo sans publicité, images, vidéos, actualités, fiche Wikipédia à côté des résultats
 - Palette de commandes (`Ctrl+K`), raccourcis personnalisables, sessions enregistrables
 - Compte Supabase optionnel : synchronisation de l'historique et des favoris
 - Thèmes clair, sombre ou système, cinq palettes, six couleurs d'accent, interface en français et en anglais
@@ -70,6 +71,27 @@ npm run tauri signer generate -- -w ~/.tauri/explore.key
 ```
 
 Secrets GitHub attendus : `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `EXPLORE_FEEDBACK_WEBHOOK`.
+
+## Identité visuelle
+
+La marque est un cadran de boussole ouvert au nord-est, traversé par l'aiguille. Les sources sont dans `branding/` :
+
+- `mark.svg` : la marque seule ; `icon.svg` : l'icône d'application (tuile bleu nuit et graticule) ; `wordmark.svg` : « Explore » en Schibsted Grotesk, vectorisé
+- `installer-*.svg`, `dmg-background.svg`, `splash.svg` : installateur Windows, fenêtre du DMG macOS, écran de lancement mobile
+
+Palette : bleu nuit `#0d1426` (fond), `#111a30` (surfaces), bleu Explore `#5b95ff` (accent, `#1f5ad6` en mode clair). Police : Schibsted Grotesk, embarquée.
+
+Pour régénérer les images après une modification des SVG :
+
+```bash
+node branding/render.cjs
+```
+
+```bash
+npx tauri icon branding/out/icon-1024.png -o src-tauri/icons
+```
+
+Les BMP de l'installateur NSIS (`src-tauri/installer/`) se refont depuis `branding/out/installer-*.png` (ImageMagick : `convert … -flatten BMP3:…`).
 
 ## Architecture
 

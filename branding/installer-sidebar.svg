@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 314"><defs><linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#16285a"/><stop offset="1" stop-color="#0a1229"/></linearGradient></defs>
+<rect width="164" height="314" fill="url(#bg)"/><g fill="none" stroke="#7f9bd6" stroke-opacity="0.16" stroke-width="1">
+  <ellipse cx="127.92" cy="329.7" rx="57.4" ry="235.5"/><ellipse cx="127.92" cy="329.7" rx="123.0" ry="235.5"/>
+  <ellipse cx="127.92" cy="329.7" rx="196.79999999999998" ry="235.5"/>
+  <path d="M0 194.68 Q82.0 172.70000000000002 164 194.68M0 251.20000000000002 Q82.0 235.5 164 251.20000000000002M0 138.16 Q82.0 113.03999999999999 164 138.16"/></g>
+<g transform="translate(18 26) scale(0.71875)"><path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#e4ebf8" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/>
+    <path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+    <path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/>
+    <path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+    <circle cx="32" cy="32" r="1.9" fill="#0d1630"/>
+</g><text x="22" y="104" font-family="Schibsted Grotesk" font-weight="700" fill="#eef2fa" letter-spacing="-0.02em" font-size="25">Explore</text>
+<text x="22" y="124" font-family="Schibsted Grotesk" font-weight="450" font-size="10.5" fill="#9fb2d6">Navigateur léger et privé</text></svg>
