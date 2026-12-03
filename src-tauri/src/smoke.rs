@@ -84,6 +84,13 @@ async fn captures(app: &AppHandle) -> String {
         let r = crate::capture::cdp(&ui, "Page.captureScreenshot", serde_json::json!({ "format": "png" }), 8).await;
         out.push(format!("sonde interface: {}", r.map(|v| format!("{} car. base64", v["data"].as_str().map_or(0, str::len))).unwrap_or_else(|e| e)));
     }
+    // Comme dans l'application : on capture l'onglet affiché (WebView2 ne dessine pas un onglet masqué).
+    let _ = webview.set_bounds(tauri::Rect {
+        position: tauri::LogicalPosition::new(0.0, 80.0).into(),
+        size: tauri::LogicalSize::new(1000.0, 600.0).into(),
+    });
+    let _ = webview.show();
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
     for full in [false, true] {
         match crate::capture::capture(&webview, full).await {
             Ok(png) => {
