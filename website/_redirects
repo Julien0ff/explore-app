@@ -3,3 +3,6 @@ https://explore.lunaverse.fr/* https://explore.thefoxy.me/:splat 301!
 
 # Ancienne adresse du journal des versions
 /changelog.html /nouveautes.html 301
+
+# Retour des connexions (Google, liens par e-mail) vers l'app
+/auth /auth.html 200

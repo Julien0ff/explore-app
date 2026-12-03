@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Connexion à Explore</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="apple-touch-icon" href="/assets/icon.png" />
+  <meta name="theme-color" content="#0d1426" />
+  <link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Explore, accueil"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#c9d6ee" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/><path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+<path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/><path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+<circle cx="32" cy="32" r="2" fill="#0d1426"/></svg>Explore</a>
+    <nav class="nav-links" aria-label="Navigation principale">
+      <a href="/#fonctionnalites">Fonctionnalités</a>
+      <a href="/#recherche">Explore Recherche</a>
+      <a href="/nouveautes.html">Nouveautés</a>
+      <a href="/#faq">Questions</a>
+      <a href="https://github.com/Julien0ff/explore-app">GitHub</a>
+    </nav>
+    <a class="btn btn-primary" href="/#telecharger">Télécharger</a>
+  </div>
+</header>
+<main>
+  <div class="page-head">
+    <svg class="graticule" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g>
+<ellipse cx="900" cy="1180" rx="160" ry="900"/><ellipse cx="900" cy="1180" rx="330" ry="900"/><ellipse cx="900" cy="1180" rx="520" ry="900"/>
+<ellipse cx="900" cy="1180" rx="740" ry="900"/><ellipse cx="900" cy="1180" rx="1000" ry="900"/>
+<path d="M-50 420 Q600 300 1250 420"/><path d="M-50 560 Q600 458 1250 560"/><path d="M-50 690 Q600 606 1250 690"/><path d="M-50 810 Q600 744 1250 810"/>
+</g></svg>
+    <div class="wrap">
+      <h1 id="auth-title">Retour dans Explore…</h1>
+      <p class="lead" id="auth-text">Votre navigateur va vous proposer d’ouvrir Explore. Acceptez pour terminer la connexion, puis fermez cet onglet.</p>
+      <p><a class="btn btn-primary" id="auth-open" href="#" hidden>Ouvrir Explore</a></p>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <div>
+      <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#c9d6ee" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/><path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+<path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/><path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+<circle cx="32" cy="32" r="2" fill="#0d1426"/></svg>Explore</a>
+      <p style="margin-top:12px">Logiciel libre sous licence GPL-3.0.</p>
+    </div>
+    <nav aria-label="Liens du pied de page">
+      <a href="/nouveautes.html">Nouveautés</a>
+      <a href="https://github.com/Julien0ff/explore-app">Code source</a>
+      <a href="https://github.com/Julien0ff/explore-app/issues">Signaler un problème</a>
+      <a href="https://discord.gg/sjqwhXahtc">Discord</a>
+      <a href="/legal.html">Confidentialité et conditions</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // La barre du haut prend un filet dès qu'on fait défiler la page.
+  const nav = document.querySelector('.nav');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
+</script>
+<script src="/auth.js"></script>
+<script src="/motion.js" defer></script>
+</body>
+</html>

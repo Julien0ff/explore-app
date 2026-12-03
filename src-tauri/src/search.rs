@@ -46,17 +46,27 @@ fn is_challenge(html: &str) -> bool {
 }
 
 /// Images : DuckDuckGo exige désormais une vérification anti-robot pour i.js, on passe par Bing.
+/// Bing renvoie de temps en temps une page presque vide : on réessaie alors, deux fois au plus.
 async fn images(query: &str) -> Option<Vec<Value>> {
-    let html = HTTP
-        .get("https://www.bing.com/images/async")
-        .query(&[("q", query), ("first", "1"), ("count", "50"), ("mmasync", "1")])
-        .send()
-        .await
-        .ok()?
-        .text()
-        .await
-        .ok()?;
-    Some(parse_bing_images(&html))
+    let mut best = Vec::new();
+    for _ in 0..3 {
+        let Ok(res) = HTTP
+            .get("https://www.bing.com/images/async")
+            .query(&[("q", query), ("first", "1"), ("count", "50"), ("mmasync", "1")])
+            .send()
+            .await
+        else {
+            continue;
+        };
+        let found = parse_bing_images(&res.text().await.unwrap_or_default());
+        if found.len() > best.len() {
+            best = found;
+        }
+        if best.len() >= 10 {
+            break;
+        }
+    }
+    Some(best)
 }
 
 fn unescape_html(s: &str) -> String {

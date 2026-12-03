@@ -127,11 +127,52 @@ const LINK_EMAIL = 'explore:link-email';
 export const rememberLinkEmail = (email: string) => localStorage.setItem(LINK_EMAIL, email);
 
 /**
- * Termine une connexion arrivée par le serveur local (127.0.0.1) :
- * lien magique Firebase (`mode=signIn&oobCode=…`) ou jeton Google renvoyé par la page de connexion.
+ * Les connexions passent par https://explore.thefoxy.me/auth, qui renvoie vers explore://auth?….
+ * Chaque connexion porte un `state` aléatoire gardé ici : un lien explore://auth fabriqué par un
+ * autre site ne peut pas connecter l'app à un compte qui n'est pas le sien.
+ */
+export const AUTH_PAGE = 'https://explore.thefoxy.me/auth';
+const AUTH_STATE = 'explore:auth-state';
+
+/** State de la connexion en cours (réutilisé tant qu'il n'a pas servi, valable un jour). */
+export function authState(): string {
+  try {
+    const saved = JSON.parse(localStorage.getItem(AUTH_STATE) ?? 'null') as { value: string; at: number } | null;
+    if (saved && Date.now() - saved.at < 86_400_000) return saved.value;
+  } catch {
+    /* state illisible : on en crée un autre */
+  }
+  const value = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem(AUTH_STATE, JSON.stringify({ value, at: Date.now() }));
+  return value;
+}
+
+/** Adresse de retour d'un lien de connexion envoyé par e-mail. */
+export const linkReturnUrl = () => `${AUTH_PAGE}?state=${authState()}`;
+
+/** Page Google (flux implicite : un jeton d'accès revient dans le fragment de l'URL). */
+export function googleSignInUrl() {
+  const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  u.search = new URLSearchParams({
+    client_id: googleClientId,
+    redirect_uri: AUTH_PAGE,
+    response_type: 'token',
+    scope: 'openid email profile',
+    prompt: 'select_account',
+    state: authState(),
+  }).toString();
+  return u.toString();
+}
+
+/**
+ * Termine une connexion revenue par explore://auth?… :
+ * lien magique Firebase (`mode=signIn&oobCode=…`) ou jeton Google.
  */
 export async function completeAuth(href: string): Promise<'signed-in' | null> {
   const u = new URL(href);
+  const pending = JSON.parse(localStorage.getItem(AUTH_STATE) ?? 'null') as { value: string } | null;
+  if (!pending || u.searchParams.get('state') !== pending.value) throw new Error('Lien de connexion expiré. Relancez la connexion depuis Explore.');
+  localStorage.removeItem(AUTH_STATE);
   const idToken = u.searchParams.get('id_token');
   const accessToken = u.searchParams.get('access_token');
   const error = u.searchParams.get('error');
