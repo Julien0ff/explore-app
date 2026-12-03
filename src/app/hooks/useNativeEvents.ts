@@ -6,7 +6,8 @@ import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { runShortcut } from '../lib/actions';
 import { comboFromEvent } from '../lib/keys';
-import { completeAuth, supabase, supabaseConfigured } from '../lib/supabase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth, cloudConfigured, completeAuth } from '../lib/cloud';
 import { isInternal } from '../lib/url';
 
 /** Relie les évènements du backend Rust, le clavier et le compte aux stores. */
@@ -56,9 +57,7 @@ export function useNativeEvents() {
 
     async function handleAuth(href: string) {
       try {
-        const result = await completeAuth(href);
-        if (result === 'recovery') useUi.getState().openDialog('auth', 'reset');
-        else if (result) {
+        if (await completeAuth(href)) {
           useUi.getState().openDialog(null);
           useUi.getState().notify(t('Connecté', 'Signed in'));
         }
@@ -90,19 +89,14 @@ export function useNativeEvents() {
     };
   }, [t]);
 
-  // Compte Supabase.
+  // Compte Explore (Firebase).
   useEffect(() => {
-    if (!supabaseConfigured) return;
-    void supabase.auth.getSession().then(({ data }) => {
-      useLibrary.getState().setAccount(data.session?.user ?? null);
-      void useLibrary.getState().pull();
+    if (!cloudConfigured) return;
+    return onAuthStateChanged(auth, (user) => {
+      const before = useLibrary.getState().account?.id;
+      useLibrary.getState().setAccount(user);
+      if (user && user.uid !== before) void useLibrary.getState().pull().catch(() => {});
     });
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      useLibrary.getState().setAccount(session?.user ?? null);
-      if (event === 'SIGNED_IN') void useLibrary.getState().pull();
-      if (event === 'PASSWORD_RECOVERY') useUi.getState().openDialog('auth', 'reset');
-    });
-    return () => data.subscription.unsubscribe();
   }, []);
 
   // Présence Discord et VPN mémorisé.

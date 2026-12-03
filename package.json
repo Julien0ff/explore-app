@@ -36,6 +36,7 @@
     "@tauri-apps/plugin-updater": "^2.9.0",
     "capacitor-plugin-xframe": "^8.0.0",
     "clsx": "^2.1.1",
+    "firebase": "^12.19.0",
     "framer-motion": "^12.34.3",
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
