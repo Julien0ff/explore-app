@@ -15,7 +15,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["unstable", "devtools", "macos-proxy"] }
+tauri = { version = "2", features = ["unstable", "devtools", "macos-proxy", "image-png"] }
+tauri-plugin-clipboard-manager = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
@@ -33,6 +34,24 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "linux-
 discord-rich-presence = "0.2"
 log = "0.4"
 chacha20poly1305 = "0.10"
+base64 = "0.22"
+
+# Capture d'écran des onglets : API de chaque moteur web.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_System_Com_StructuredStorage", "Win32_System_Memory"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.1"
+cairo-rs = { version = "0.22", features = ["png"] }
+gio = "0.22"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-web-kit = "0.3"
+block2 = "0.6"
 
 [profile.release]
 codegen-units = 1

@@ -1,11 +1,14 @@
 import { useRef } from 'react';
-import { ArrowClockwise, ArrowLeft, ArrowRight, BookOpenText, BookmarkSimple, ClockCounterClockwise, Code, Columns, DotsThreeVertical, DownloadSimple, EyeSlash, FloppyDisk, GearSix, GlobeHemisphereWest, Key, MagnifyingGlass, Minus, PictureInPicture, Plus, Shield, ShieldSlash, Sidebar, User, X } from '@phosphor-icons/react';
+import { ArrowClockwise, ArrowsVertical, Camera, ArrowLeft, ArrowRight, BookOpenText, BookmarkSimple, ClockCounterClockwise, Code, Columns, DotsThreeVertical, DownloadSimple, EyeSlash, FloppyDisk, GearSix, GlobeHemisphereWest, Key, MagnifyingGlass, Minus, PictureInPicture, Plus, Shield, ShieldSlash, Sidebar, User, X } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
 import { useActiveTab, useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
-import { ACTION_LABELS, runAction } from '../lib/actions';
+import { ACTION_LABELS, runAction, takeScreenshot } from '../lib/actions';
+
+// macOS (WKWebView) ne capture que la zone visible.
+const fullPageCapture = !/Mac/.test(navigator.userAgent);
 import { prettyCombo } from '../lib/keys';
 import { isInternal } from '../lib/url';
 import { AddressBar } from './AddressBar';
@@ -62,6 +65,10 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
           tabs.patch(tab.id, { reader: !tab.reader });
         },
       },
+      { label: t("Capture d'écran", 'Screenshot'), icon: <Camera size={14} />, disabled: !web, hint: hint('screenshot'), onSelect: () => void takeScreenshot(false, t) },
+      ...(fullPageCapture
+        ? [{ label: t('Capture de la page entière', 'Full-page screenshot'), icon: <ArrowsVertical size={14} />, disabled: !web, onSelect: () => void takeScreenshot(true, t) }]
+        : []),
       { label: t('Vidéo en incrustation', 'Picture in picture'), icon: <PictureInPicture size={14} />, disabled: !web, hint: hint('pictureInPicture'), onSelect: () => runAction('pictureInPicture', t) },
       ...(settings.labs.splitView
         ? [{ label: tab.splitWith ? t("Quitter l'écran partagé", 'Exit split view') : t('Écran partagé', 'Split view'), icon: <Columns size={14} />, onSelect: () => (tab.splitWith ? tabs.unsplit(tab.id) : tabs.split('row')) }]
