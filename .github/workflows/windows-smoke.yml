@@ -28,7 +28,10 @@ jobs:
         run: |
           $log = "$env:RUNNER_TEMP\smoke.txt"
           $env:EXPLORE_SMOKE = $log
-          $p = Start-Process -FilePath "src-tauri\target\debug\explore.exe" -PassThru
-          if (-not $p.WaitForExit(90000)) { "timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
-          "exit code: $($p.ExitCode)" | Add-Content $log
+          foreach ($phase in 1, 2) {
+            $env:EXPLORE_SMOKE_PHASE = "$phase"
+            $p = Start-Process -FilePath "src-tauri\target\debug\explore.exe" -PassThru
+            if (-not $p.WaitForExit(90000)) { "phase $phase timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
+            "phase $phase exit code: $($p.ExitCode)" | Add-Content $log
+          }
           Get-Content $log | ForEach-Object { Write-Output "::notice title=smoke::$_" }
