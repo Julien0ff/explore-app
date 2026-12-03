@@ -86,6 +86,12 @@ async fn captures(app: &AppHandle) -> String {
         let r = crate::capture::cdp(&webview, method, params, 8).await;
         out.push(format!("sonde {method}: {}", r.map(|v| v.to_string().chars().take(80).collect::<String>()).unwrap_or_else(|e| e)));
     }
+    // La même capture sur la webview de l'interface : si elle bloque aussi, c'est l'affichage de la machine.
+    #[cfg(windows)]
+    if let Some(ui) = app.get_webview("ui") {
+        let r = crate::capture::cdp(&ui, "Page.captureScreenshot", serde_json::json!({ "format": "png" }), 8).await;
+        out.push(format!("sonde interface: {}", r.map(|v| format!("{} car. base64", v["data"].as_str().map_or(0, str::len))).unwrap_or_else(|e| e)));
+    }
     for full in [false, true] {
         match crate::capture::capture(&webview, full).await {
             Ok(png) => {

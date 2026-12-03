@@ -209,7 +209,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         }
         #[cfg(target_os = "macos")]
         {
-            builder = builder.data_store_identifier(*b"explore-web-prof");
+            builder = builder.profile_identifier(*b"explore-web-prof");
         }
     }
 
