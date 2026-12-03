@@ -8,7 +8,7 @@ import {
   signInWithEmailAndPassword,
   updatePassword,
 } from 'firebase/auth';
-import { auth, rememberLinkEmail } from '../lib/cloud';
+import { auth, googleClientId, rememberLinkEmail } from '../lib/cloud';
 import { useT } from '../store/settings';
 import { useUi } from '../store/ui';
 import { Dialog } from './Overlays';
@@ -80,8 +80,7 @@ export function AuthDialog() {
       const back = new URL(await native.authRedirect());
       const page = new URL('/auth/google', back);
       page.searchParams.set('state', back.searchParams.get('state') ?? '');
-      page.searchParams.set('key', auth.config.apiKey);
-      page.searchParams.set('domain', auth.config.authDomain ?? '');
+      page.searchParams.set('client', googleClientId);
       await native.openExternal(page.toString());
       setInfo(t('Terminez la connexion dans votre navigateur.', 'Finish signing in in your browser.'));
     });

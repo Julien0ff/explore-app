@@ -4,8 +4,14 @@
 //! webviews intégrées). Le navigateur revient sur http://127.0.0.1:36963 :
 //! - `/auth/callback` : retour d'un lien de connexion Firebase ; la page renvoie
 //!   son URL complète au serveur local ;
-//! - `/auth/google` : page qui ouvre la fenêtre Google de Firebase puis renvoie
-//!   les jetons obtenus.
+//! - `/auth/google?client=…&state=…` : redirige vers Google ;
+//! - `/auth/google/callback` : retour de Google, la page renvoie le jeton d'accès.
+//!
+//! La fenêtre Google de Firebase (signInWithPopup) n'est pas utilisée : depuis une
+//! autre origine que firebaseapp.com, le navigateur cloisonne son stockage et le
+//! résultat n'arrivait jamais. Il faut que l'adresse
+//! http://127.0.0.1:36963/auth/google/callback figure dans les URI de redirection
+//! du client OAuth Web du projet (console Google Cloud, Identifiants).
 //!
 //! Chaque connexion porte un `state` aléatoire : une autre page ouverte dans le
 //! navigateur ne peut pas faire connecter l'app à un compte qui n'est pas le sien.
@@ -19,7 +25,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 const PORT: u16 = 36963;
-const FIREBASE_SDK: &str = "12.19.0";
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static STATE: Mutex<String> = Mutex::new(String::new());
 
@@ -31,32 +36,36 @@ fetch('/auth/complete', { method: 'POST', body: location.href })
   .catch(() => { t.textContent = 'Échec'; s.textContent = 'Explore ne répond pas. Relancez la connexion depuis l’application.'; });
 "#;
 
+/// Retour de Google (`#access_token=…&state=…`) : renvoie le jeton au serveur local.
+/// Le jeton est dans le fragment de l'URL, que le navigateur n'envoie jamais au serveur.
 const GOOGLE_SCRIPT: &str = r#"
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/__SDK__/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/__SDK__/firebase-auth.js';
-const q = new URLSearchParams(location.search);
-const back = (params) => fetch('/auth/complete', { method: 'POST', body: '/auth/callback?' + new URLSearchParams({ state: q.get('state'), ...params }) });
-const done = (ok) => { t.textContent = ok ? 'Connecté' : 'Échec'; s.textContent = ok ? 'Vous pouvez fermer cet onglet et revenir dans Explore.' : 'Relancez la connexion depuis l’application.'; };
-b.onclick = async () => {
-  b.hidden = true; t.textContent = 'Connexion en cours…';
-  try {
-    const auth = getAuth(initializeApp({ apiKey: q.get('key'), authDomain: q.get('domain') }));
-    const result = await signInWithPopup(auth, new GoogleAuthProvider());
-    const c = GoogleAuthProvider.credentialFromResult(result);
-    const r = await back({ id_token: c?.idToken ?? '', access_token: c?.accessToken ?? '' });
-    done(r.ok);
-  } catch (e) {
-    await back({ error: e?.code === 'auth/popup-closed-by-user' ? 'Connexion annulée' : String(e?.message ?? e) }).catch(() => {});
-    done(false);
-  }
-};
+const h = new URLSearchParams(location.hash.slice(1));
+history.replaceState(null, '', location.pathname);
+const params = h.get('access_token')
+  ? { state: h.get('state') ?? '', access_token: h.get('access_token') }
+  : { state: h.get('state') ?? '', error: h.get('error') === 'access_denied' ? 'Connexion annulée' : (h.get('error') ?? 'Réponse de Google incomplète') };
+fetch('/auth/complete', { method: 'POST', body: '/auth/callback?' + new URLSearchParams(params) })
+  .then((r) => { if (!r.ok || params.error) throw 0; t.textContent = 'Connecté'; s.textContent = 'Vous pouvez fermer cet onglet et revenir dans Explore.'; })
+  .catch(() => { t.textContent = 'Échec'; s.textContent = params.error ?? 'Relancez la connexion depuis l’application.'; });
 "#;
 
-fn page(body: &str, script: &str, module: bool) -> String {
-    let kind = if module { " type=\"module\"" } else { "" };
+/// Adresse de Google pour une connexion qui revient sur le serveur local (flux implicite, jeton d'accès).
+fn google_url(client: &str, state: &str) -> String {
+    let mut u = url::Url::parse("https://accounts.google.com/o/oauth2/v2/auth").expect("URL fixe");
+    u.query_pairs_mut()
+        .append_pair("client_id", client)
+        .append_pair("redirect_uri", &format!("http://127.0.0.1:{PORT}/auth/google/callback"))
+        .append_pair("response_type", "token")
+        .append_pair("scope", "openid email profile")
+        .append_pair("prompt", "select_account")
+        .append_pair("state", state);
+    u.into()
+}
+
+fn page(body: &str, script: &str) -> String {
     format!(
         "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Explore</title><style>{STYLE}</style></head>\
-<body><div>{body}</div><script{kind}>{script}</script></body></html>"
+<body><div>{body}</div><script>{script}</script></body></html>"
     )
 }
 
@@ -166,13 +175,21 @@ async fn serve(listener: TcpListener, app: AppHandle) {
                 )
             };
             let response = if request_line.starts_with("GET /auth/callback") {
-                html(page("<h2 id=\"t\">Connexion en cours…</h2><p id=\"s\">Ne fermez pas cette page.</p>", CALLBACK_SCRIPT, false))
-            } else if request_line.starts_with("GET /auth/google") {
-                html(page(
-                    "<h2 id=\"t\">Connexion à Explore</h2><p id=\"s\">Continuez avec votre compte Google.</p><button id=\"b\">Continuer avec Google</button>",
-                    &GOOGLE_SCRIPT.replace("__SDK__", FIREBASE_SDK),
-                    true,
-                ))
+                html(page("<h2 id=\"t\">Connexion en cours…</h2><p id=\"s\">Ne fermez pas cette page.</p>", CALLBACK_SCRIPT))
+            } else if request_line.starts_with("GET /auth/google/callback") {
+                html(page("<h2 id=\"t\">Connexion en cours…</h2><p id=\"s\">Ne fermez pas cette page.</p>", GOOGLE_SCRIPT))
+            } else if let Some(target) = request_line.strip_prefix("GET /auth/google?") {
+                // Seule la connexion en cours peut partir chez Google : le state doit correspondre.
+                let query = target.split(' ').next().unwrap_or_default();
+                let params: std::collections::HashMap<_, _> = url::form_urlencoded::parse(query.as_bytes()).into_owned().collect();
+                let current = STATE.lock().clone();
+                match (params.get("client"), params.get("state")) {
+                    (Some(client), Some(state)) if !current.is_empty() && *state == current && client.ends_with(".apps.googleusercontent.com") => format!(
+                        "HTTP/1.1 302 Found\r\nLocation: {}\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                        google_url(client, state)
+                    ),
+                    _ => "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string(),
+                }
             } else if request_line.starts_with("POST /auth/complete") && same_origin {
                 let end = (head_end + length).min(buf.len());
                 let href = String::from_utf8_lossy(&buf[head_end..end]).to_string();
