@@ -11,10 +11,16 @@ export type Theme = {
 
 export const THEMES: Theme[] = [
   {
-    id: 'encre',
-    name: { fr: 'Encre', en: 'Ink' },
+    id: 'abysse',
+    name: { fr: 'Abysse', en: 'Abyss' },
     mode: 'dark',
-    vars: { base: '#14171c', surface: '#1a1e25', raised: '#222731', hover: '#272d38', line: '#2c323d', 'line-strong': '#3b4350', fg: '#e3e6ea', muted: '#9aa2ae', faint: '#646c78' },
+    vars: { base: '#060a15', surface: '#0a1020', raised: '#111a2e', hover: '#16203a', line: '#151f36', 'line-strong': '#24314f', fg: '#e3e9f4', muted: '#93a0bb', faint: '#5a6785' },
+  },
+  {
+    id: 'graphite',
+    name: { fr: 'Graphite', en: 'Graphite' },
+    mode: 'dark',
+    vars: { base: '#1b1c1f', surface: '#222327', raised: '#2a2b30', hover: '#2f3036', line: '#34363c', 'line-strong': '#45474e', fg: '#e7e6e2', muted: '#a2a2a6', faint: '#6c6d73' },
   },
   {
     id: 'foret',

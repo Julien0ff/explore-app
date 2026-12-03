@@ -41,7 +41,8 @@ export const useUi = create<UiStore>()((set) => ({
   authMode: 'login',
   palette: false,
   confirm: null,
-  covers: new Set(),
+  // L'écran de lancement recouvre tout jusqu'à sa disparition (voir index.html).
+  covers: new Set(typeof document !== 'undefined' && document.getElementById('splash') ? ['splash'] : []),
   pushDown: 0,
   toast: null,
   findOpen: false,
@@ -67,3 +68,5 @@ export const useUi = create<UiStore>()((set) => ({
 export function useWebCovered() {
   return useUi((s) => s.covers.size > 0 || s.dialog !== null || s.palette || s.confirm !== null);
 }
+
+if (typeof window !== 'undefined') window.addEventListener('explore:splash-gone', () => useUi.getState().cover('splash', false));

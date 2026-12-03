@@ -26,6 +26,9 @@ async fn import_bookmarks_file(app: tauri::AppHandle) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
+/// Fond bleu nuit de la fenêtre, le même que l'écran de lancement : pas d'éclair blanc à l'ouverture.
+const NIGHT: tauri::window::Color = tauri::window::Color(13, 20, 38, 255);
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -65,9 +68,11 @@ pub fn run() {
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(760.0, 480.0)
                 .decorations(false)
+                .background_color(NIGHT)
                 .build()?;
             let ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
                 .proxy_url(proxy_url)
+                .background_color(NIGHT)
                 .auto_resize();
             window.add_child(ui, LogicalPosition::new(0.0, 0.0), window.inner_size()?)?;
 
@@ -99,6 +104,7 @@ pub fn run() {
             search::search_web,
             search::search_vertical,
             search::search_suggest,
+            search::search_answer,
             services::weather,
             services::feedback_send,
             vault::vault_load,

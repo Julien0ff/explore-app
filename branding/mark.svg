@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Marque Explore : un cadran ouvert au nord-est, l'aiguille passe à travers. -->
+  <path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#c9d6ee" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/>
+    <path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+    <path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/>
+    <path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+    <circle cx="32" cy="32" r="1.9" fill="#0d1630"/>
+</svg>

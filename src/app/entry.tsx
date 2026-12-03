@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/schibsted-grotesk';
 import './styles.css';
 import { watchTheme } from './lib/theme';
 import { App } from './App';

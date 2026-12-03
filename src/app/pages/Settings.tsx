@@ -113,7 +113,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 label={t('Moteur de recherche', 'Search engine')}
                 value={s.searchEngine}
                 onChange={(searchEngine) => s.set({ searchEngine })}
-                options={(Object.keys(SEARCH_ENGINES) as SearchEngine[]).filter((e) => e !== 'explore' || s.labs.exploreSearch).map((e) => [e, SEARCH_ENGINES[e].name])}
+                options={(Object.keys(SEARCH_ENGINES) as SearchEngine[]).map((e) => [e, SEARCH_ENGINES[e].name])}
               />
             </Row>
             <Row label={t('Rouvrir les onglets au démarrage', 'Reopen tabs on startup')} hint={t('Les onglets privés ne sont jamais conservés.', 'Private tabs are never kept.')}>
@@ -225,13 +225,6 @@ export default function SettingsPage({ section: initial }: { section: string | n
             <p className="mb-2 text-muted">{t('Fonctions en cours de finition. Elles peuvent changer ou disparaître.', 'Features still being finished. They may change or go away.')}</p>
             <Row label={t('Écran partagé', 'Split view')} hint={t('Afficher deux onglets côte à côte (clic droit sur un onglet).', 'Show two tabs side by side (right-click a tab).')}>
               <Switch checked={s.labs.splitView} onChange={(splitView) => s.set({ labs: { ...s.labs, splitView } })} label={t('Écran partagé', 'Split view')} />
-            </Row>
-            <Row label={t('Recherche Explore', 'Explore Search')} hint={t('Résultats DuckDuckGo affichés directement dans Explore, sans publicité.', 'DuckDuckGo results shown directly in Explore, without ads.')}>
-              <Switch
-                checked={s.labs.exploreSearch}
-                onChange={(exploreSearch) => s.set({ labs: { ...s.labs, exploreSearch }, searchEngine: !exploreSearch && s.searchEngine === 'explore' ? 'google' : s.searchEngine })}
-                label={t('Recherche Explore', 'Explore Search')}
-              />
             </Row>
           </>
         )}

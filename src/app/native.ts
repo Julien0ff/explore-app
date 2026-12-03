@@ -22,6 +22,7 @@ export type TabAction =
   | { type: 'find'; query: string; backwards: boolean };
 
 export type ShieldInfo = { enabled: boolean; blocked: number; list_size: number; user_domains: string[] };
+export type Answer = { heading: string; text: string; source: string; url: string; image: string | null };
 export type Weather = { city: string; temperature: number; code: number };
 
 export const native = {
@@ -45,8 +46,9 @@ export const native = {
     ping: () => call<[string, number | null][]>('vpn_ping', undefined, []),
   },
   search: {
-    web: (query: string) => call<string | null>('search_web', { query }, null),
-    vertical: <T>(query: string, kind: 'images' | 'videos' | 'news') => call<T[]>('search_vertical', { query, kind }, []),
+    web: (query: string, region: string) => call<string | null>('search_web', { query, region }, null),
+    vertical: <T>(query: string, kind: 'images' | 'videos' | 'news', region: string) => call<T[]>('search_vertical', { query, kind, region }, []),
+    answer: (query: string, lang: string) => call<Answer | null>('search_answer', { query, lang }, null),
     suggest: (query: string) => call<string[]>('search_suggest', { query }, []),
   },
   vault: {

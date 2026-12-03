@@ -1,31 +1,20 @@
 // @ts-nocheck — ancienne interface (mobile), voir src/legacy/entry.tsx
-import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 
 interface LogoProps {
   className?: string;
 }
 
+/** Marque Explore (même dessin que branding/mark.svg). */
 export function Logo({ className }: LogoProps) {
   return (
-    <motion.div 
-      className={clsx("relative flex items-center justify-center", className || "w-8 h-8")}
-      whileHover={{ rotate: 180 }}
-      transition={{ duration: 0.5, ease: "easeInOut" }}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="w-full h-full text-blue-500"
-      >
-        <circle cx="12" cy="12" r="10" className="stroke-current opacity-20" />
-        <path d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z" className="fill-blue-500 stroke-blue-600" />
-        <path d="M12 2v2M12 20v2M2 12h2M20 12h2" className="stroke-current opacity-50" />
-      </svg>
-    </motion.div>
+    <svg viewBox="0 0 64 64" aria-hidden className={clsx('shrink-0', className || 'w-8 h-8')}>
+      <path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#c9d6ee" strokeWidth="4.2" strokeLinecap="round"/>
+          <path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/>
+          <path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+          <path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/>
+          <path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+          <circle cx="32" cy="32" r="1.9" fill="#0d1630"/>
+    </svg>
   );
 }

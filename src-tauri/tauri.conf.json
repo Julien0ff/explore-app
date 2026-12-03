@@ -17,22 +17,71 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "dmg", "appimage", "deb"],
+    "targets": [
+      "nsis",
+      "dmg",
+      "appimage",
+      "deb"
+    ],
     "createUpdaterArtifacts": false,
     "category": "Productivity",
     "shortDescription": "Navigateur web léger",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "windows": {
-      "nsis": { "installMode": "currentUser" }
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
+        "languages": [
+          "French",
+          "English"
+        ],
+        "displayLanguageSelector": true,
+        "startMenuFolder": "Explore",
+        "compression": "lzma"
+      }
     },
-    "macOS": { "minimumSystemVersion": "14.0" }
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "dmg": {
+        "background": "installer/dmg-background.png",
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        },
+        "appPosition": {
+          "x": 180,
+          "y": 190
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 190
+        }
+      }
+    },
+    "publisher": "Explore",
+    "copyright": "© Explore — GPL-3.0",
+    "longDescription": "Navigateur web léger : onglets verticaux, bloqueur de publicités intégré, VPN et mots de passe chiffrés."
   },
   "plugins": {
     "deep-link": {
-      "desktop": { "schemes": ["explore"] }
+      "desktop": {
+        "schemes": [
+          "explore"
+        ]
+      }
     },
     "updater": {
-      "endpoints": ["https://github.com/Julien0ff/explore-app/releases/latest/download/latest.json"],
+      "endpoints": [
+        "https://github.com/Julien0ff/explore-app/releases/latest/download/latest.json"
+      ],
       "pubkey": "REMPLACER_PAR_LA_CLE_PUBLIQUE_GENEREE_AVEC_tauri_signer_generate"
     }
   }
