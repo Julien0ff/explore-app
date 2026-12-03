@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { CaretDown, Check } from '@phosphor-icons/react';
 
 /**
  * Liste déroulante aux couleurs d'Explore (le <select> natif garde le style du système).
@@ -100,7 +100,7 @@ export function Select<T extends string>({
         className={`field flex items-center justify-between gap-2 text-left transition-colors ${open ? 'border-accent' : 'hover:border-line-strong'}`}
       >
         <span className="truncate">{current?.[1] ?? ''}</span>
-        <ChevronDown size={14} className={`shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <CaretDown size={14} className={`shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <ul

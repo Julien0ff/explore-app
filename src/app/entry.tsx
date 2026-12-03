@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/schibsted-grotesk';
 import './styles.css';
 import { watchTheme } from './lib/theme';
+import { IconContext } from '@phosphor-icons/react';
 import { App } from './App';
 
 export function mount(root: HTMLElement) {
@@ -14,7 +15,10 @@ export function mount(root: HTMLElement) {
   });
   createRoot(root).render(
     <StrictMode>
-      <App />
+      {/* Épaisseur « bold » : à 14-16 px, le trait « regular » de Phosphor paraît trop fin. */}
+      <IconContext.Provider value={{ weight: 'bold' }}>
+        <App />
+      </IconContext.Provider>
     </StrictMode>,
   );
 }

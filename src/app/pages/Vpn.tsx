@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useT } from '../store/settings';
 import { useUi } from '../store/ui';

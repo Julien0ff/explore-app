@@ -106,8 +106,8 @@ src-tauri/src/
   proxy.rs          Proxy HTTP local par lequel passent les onglets
   shield.rs         Listes de blocage, VPN, statistiques
   vault.rs          Coffre des mots de passe
-  search.rs         Recherche Explore (DuckDuckGo) et suggestions
-  auth.rs           Retour de connexion Supabase (port 36963)
+  search.rs         Recherche Explore (DuckDuckGo, images Bing) et suggestions
+  smoke.rs          Test de fumée lancé en CI sous Windows (EXPLORE_SMOKE)
   presence.rs       Statut Discord
 src/legacy/         Ancienne interface, utilisée seulement par l'app mobile
 website/            Site explore.thefoxy.me (HTML et CSS statiques, publié sur Netlify)

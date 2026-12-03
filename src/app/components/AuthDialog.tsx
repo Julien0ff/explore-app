@@ -8,7 +8,7 @@ import {
   signInWithEmailAndPassword,
   updatePassword,
 } from 'firebase/auth';
-import { auth, rememberLinkEmail } from '../lib/cloud';
+import { auth, googleSignInUrl, linkReturnUrl, rememberLinkEmail } from '../lib/cloud';
 import { useT } from '../store/settings';
 import { useUi } from '../store/ui';
 import { Dialog } from './Overlays';
@@ -70,19 +70,14 @@ export function AuthDialog() {
 
   const magicLink = () =>
     run(async () => {
-      await sendSignInLinkToEmail(auth, email, { url: await native.authRedirect(), handleCodeInApp: true });
+      await sendSignInLinkToEmail(auth, email, { url: linkReturnUrl(), handleCodeInApp: true });
       rememberLinkEmail(email);
       setInfo(t('Lien de connexion envoyé. Ouvrez-le depuis cet ordinateur.', 'Sign-in link sent. Open it on this computer.'));
     });
 
   const google = () =>
     run(async () => {
-      const back = new URL(await native.authRedirect());
-      const page = new URL('/auth/google', back);
-      page.searchParams.set('state', back.searchParams.get('state') ?? '');
-      page.searchParams.set('key', auth.config.apiKey);
-      page.searchParams.set('domain', auth.config.authDomain ?? '');
-      await native.openExternal(page.toString());
+      await native.openExternal(googleSignInUrl());
       setInfo(t('Terminez la connexion dans votre navigateur.', 'Finish signing in in your browser.'));
     });
 
