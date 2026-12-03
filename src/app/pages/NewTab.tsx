@@ -156,7 +156,7 @@ export function NewTab({ tabId }: { tabId: string }) {
   return (
     <div className="relative min-h-full">
       <Graticule />
-      <div className="relative mx-auto flex min-h-full max-w-[680px] flex-col px-8 pt-[14vh] pb-10">
+      <div className="stagger relative mx-auto flex min-h-full max-w-[680px] flex-col px-8 pt-[14vh] pb-10">
         {on('clock') && <Clock />}
         <form
           onSubmit={(e) => {
