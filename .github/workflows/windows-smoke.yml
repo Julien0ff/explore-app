@@ -56,4 +56,11 @@ jobs:
       - run: npm run build:web
       - name: Clippy
         working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        shell: bash
+        run: |
+          set -o pipefail
+          # Les erreurs remontent en une annotation (le journal du job n'est pas toujours lisible).
+          if ! cargo clippy --all-targets --message-format=short -- -D warnings 2> clippy.txt; then
+            echo "::error title=clippy::$(grep -E '^(src|error|warning)' clippy.txt | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi

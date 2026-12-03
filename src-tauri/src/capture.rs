@@ -82,79 +82,64 @@ async fn wait(rx: oneshot::Receiver<Result<Vec<u8>, String>>) -> Result<Vec<u8>,
         .map_err(|_| "capture interrompue".to_string())?
 }
 
+/// Appelle une méthode du protocole DevTools de WebView2 et renvoie sa réponse JSON.
 #[cfg(windows)]
-async fn snapshot(webview: &Webview, full: bool) -> Result<Vec<u8>, String> {
-    use base64::Engine;
+pub async fn cdp(webview: &Webview, method: &'static str, params: serde_json::Value, secs: u64) -> Result<serde_json::Value, String> {
     use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
-    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
     use windows::core::HSTRING;
 
-    /// Au-delà, une capture de page entière devient trop lourde (≈ 15 écrans de haut).
-    const MAX_HEIGHT: f64 = 16_000.0;
-    type Done = std::sync::Arc<parking_lot::Mutex<Option<oneshot::Sender<Result<Vec<u8>, String>>>>>;
-    fn finish(done: &Done, result: Result<Vec<u8>, String>) {
-        if let Some(tx) = done.lock().take() {
-            let _ = tx.send(result);
+    let (tx, rx) = oneshot::channel::<Result<String, String>>();
+    let tx = std::sync::Arc::new(parking_lot::Mutex::new(Some(tx)));
+    let send = move |tx: &parking_lot::Mutex<Option<oneshot::Sender<Result<String, String>>>>, r| {
+        if let Some(tx) = tx.lock().take() {
+            let _ = tx.send(r);
         }
-    }
-    /// Appelle une méthode DevTools ; `then` reçoit la réponse JSON.
-    fn call(core: &ICoreWebView2, method: &str, params: String, done: Done, then: impl FnOnce(serde_json::Value) + 'static) {
-        let failed = done.clone();
-        let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json: String| {
-            match result.map_err(|e| e.to_string()).and_then(|_| serde_json::from_str(&json).map_err(|e| e.to_string())) {
-                Ok(value) => then(value),
-                Err(e) => finish(&done, Err(e)),
-            }
-            Ok(())
-        }));
-        if let Err(e) = unsafe { core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &handler) } {
-            finish(&failed, Err(e.to_string()));
-        }
-    }
-    fn screenshot(core: &ICoreWebView2, params: serde_json::Value, done: Done) {
-        let inner = done.clone();
-        call(core, "Page.captureScreenshot", params.to_string(), done, move |value| {
-            let png = value
-                .get("data")
-                .and_then(|d| d.as_str())
-                .ok_or_else(|| "réponse sans image".to_string())
-                .and_then(|d| base64::engine::general_purpose::STANDARD.decode(d).map_err(|e| e.to_string()));
-            finish(&inner, png);
-        });
-    }
-
-    let (tx, rx) = oneshot::channel();
-    let done: Done = std::sync::Arc::new(parking_lot::Mutex::new(Some(tx)));
-    let inner = done.clone();
+    };
     webview
         .with_webview(move |w| {
             let core = match unsafe { w.controller().CoreWebView2() } {
                 Ok(core) => core,
-                Err(e) => return finish(&inner, Err(e.to_string())),
+                Err(e) => return send(&tx, Err(e.to_string())),
             };
-            if !full {
-                return screenshot(&core, serde_json::json!({ "format": "png" }), inner);
+            let done = tx.clone();
+            let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json: String| {
+                send(&done, result.map(|_| json).map_err(|e| e.to_string()));
+                Ok(())
+            }));
+            if let Err(e) = unsafe { core.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params.to_string()), &handler) } {
+                send(&tx, Err(e.to_string()));
             }
-            // Page entière : taille du document, puis capture au-delà de la zone visible.
-            let next = core.clone();
-            let then_done = inner.clone();
-            call(&core, "Page.getLayoutMetrics", "{}".into(), inner, move |metrics| {
-                let size = &metrics["cssContentSize"];
-                let width = size["width"].as_f64().unwrap_or(1280.0);
-                let height = size["height"].as_f64().unwrap_or(800.0).min(MAX_HEIGHT);
-                screenshot(
-                    &next,
-                    serde_json::json!({
-                        "format": "png",
-                        "captureBeyondViewport": true,
-                        "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 },
-                    }),
-                    then_done,
-                );
-            });
         })
         .map_err(|e| e.to_string())?;
-    wait(rx).await
+    let json = tokio::time::timeout(std::time::Duration::from_secs(secs), rx)
+        .await
+        .map_err(|_| format!("{method} : pas de réponse"))?
+        .map_err(|_| "capture interrompue".to_string())??;
+    serde_json::from_str(&json).map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+async fn snapshot(webview: &Webview, full: bool) -> Result<Vec<u8>, String> {
+    use base64::Engine;
+    /// Au-delà, une capture de page entière devient trop lourde (≈ 15 écrans de haut).
+    const MAX_HEIGHT: f64 = 16_000.0;
+
+    let mut params = serde_json::json!({ "format": "png" });
+    if full {
+        // Page entière : taille du document, puis capture au-delà de la zone visible.
+        let metrics = cdp(webview, "Page.getLayoutMetrics", serde_json::json!({}), 10).await?;
+        let size = &metrics["cssContentSize"];
+        let width = size["width"].as_f64().unwrap_or(1280.0);
+        let height = size["height"].as_f64().unwrap_or(800.0).min(MAX_HEIGHT);
+        params = serde_json::json!({
+            "format": "png",
+            "captureBeyondViewport": true,
+            "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 },
+        });
+    }
+    let shot = cdp(webview, "Page.captureScreenshot", params, 20).await?;
+    let data = shot["data"].as_str().ok_or("réponse sans image")?;
+    base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())
 }
 
 #[cfg(target_os = "linux")]
