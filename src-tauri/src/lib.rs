@@ -7,6 +7,7 @@ mod shield;
 mod smoke;
 mod tabs;
 mod vault;
+mod vpn;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;

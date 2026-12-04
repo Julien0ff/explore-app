@@ -20,12 +20,15 @@ export default function VpnPage() {
   const notify = useUi((s) => s.notify);
   const [current, setCurrent] = useState<string | null>(() => localStorage.getItem('explore:vpn'));
   const [latency, setLatency] = useState<Record<string, number | null> | null>(null);
+  const [connecting, setConnecting] = useState<string | null>(null);
 
   useEffect(() => {
     void native.vpn.ping().then((list) => setLatency(Object.fromEntries(list)));
   }, []);
 
   const choose = async (id: string | null) => {
+    if (connecting) return;
+    setConnecting(id);
     try {
       await native.vpn.set(id);
       setCurrent(id);
@@ -34,6 +37,8 @@ export default function VpnPage() {
       notify(id ? t('VPN activé pour les nouvelles connexions', 'VPN on for new connections') : t('VPN désactivé', 'VPN off'));
     } catch (e) {
       notify(String(e));
+    } finally {
+      setConnecting(null);
     }
   };
 
@@ -41,8 +46,8 @@ export default function VpnPage() {
     <PageShell title="VPN" width="max-w-2xl">
       <p className="mb-6 max-w-[62ch] text-muted">
         {t(
-          'Le trafic des onglets passe par un proxy public du pays choisi. Ce n’est pas un VPN chiffré : le proxy voit les sites visités (pas le contenu des pages HTTPS). La recherche Google et DuckDuckGo reste en direct.',
-          'Tab traffic goes through a public proxy in the chosen country. This is not an encrypted VPN: the proxy sees which sites you visit (not the content of HTTPS pages). Google and DuckDuckGo search stay direct.',
+          'Le trafic des onglets passe par un proxy public du pays choisi, pris parmi les serveurs actifs du moment. Ce n’est pas un VPN chiffré : le proxy voit les sites visités (pas le contenu des pages HTTPS). Si le serveur tombe, Explore en cherche un autre, puis repasse en connexion directe. La recherche Google et DuckDuckGo reste en direct.',
+          'Tab traffic goes through a public proxy in the chosen country, picked among the servers that are up right now. This is not an encrypted VPN: the proxy sees which sites you visit (not the content of HTTPS pages). If the server goes down, Explore looks for another one, then falls back to a direct connection. Google and DuckDuckGo search stay direct.',
         )}
       </p>
       <ul className="divide-y divide-line rounded-panel border border-line">
@@ -62,7 +67,13 @@ export default function VpnPage() {
                   {t(c.fr, c.en)} <span className="text-faint">{c.city}</span>
                 </span>
                 <span className={`tabular-nums ${ms == null ? 'text-faint' : 'text-muted'}`}>
-                  {latency === null ? t('mesure…', 'measuring…') : ms == null ? t('injoignable', 'unreachable') : `${ms} ms`}
+                  {connecting === c.id
+                    ? t('connexion…', 'connecting…')
+                    : latency === null
+                      ? t('mesure…', 'measuring…')
+                      : ms == null
+                        ? t('aucun serveur', 'no server')
+                        : `${ms} ms`}
                 </span>
                 <span className="w-4">{current === c.id && <Check size={16} className="text-accent" />}</span>
               </button>

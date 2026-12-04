@@ -274,15 +274,7 @@ pub async fn vpn_check(addr: &str) -> Result<(), String> {
 pub async fn vpn_set(shield: State<'_, std::sync::Arc<Shield>>, country: Option<String>) -> Result<(), String> {
     let upstream = match country.as_deref() {
         None => None,
-        Some(id) => {
-            let addr = VPN_SERVERS
-                .iter()
-                .find(|(c, _)| *c == id)
-                .map(|(_, addr)| addr.to_string())
-                .ok_or("Pays inconnu")?;
-            vpn_check(&addr).await?;
-            Some(addr)
-        }
+        Some(id) => Some(crate::vpn::pick(id).await?),
     };
     *shield.upstream.write() = upstream;
     Ok(())
@@ -345,23 +337,6 @@ mod tests {
 /// Mesure la latence réelle (connexion TCP) de chaque serveur VPN.
 #[tauri::command]
 pub async fn vpn_ping() -> Vec<(String, Option<u64>)> {
-    let handles: Vec<_> = VPN_SERVERS
-        .iter()
-        .map(|(id, addr)| {
-            tokio::spawn(async move {
-                let start = std::time::Instant::now();
-                let ok = tokio::time::timeout(Duration::from_secs(3), tokio::net::TcpStream::connect(addr))
-                    .await
-                    .is_ok_and(|r| r.is_ok());
-                (id.to_string(), ok.then(|| start.elapsed().as_millis() as u64))
-            })
-        })
-        .collect();
-    let mut out = Vec::new();
-    for handle in handles {
-        if let Ok(result) = handle.await {
-            out.push(result);
-        }
-    }
-    out
+    let countries: Vec<&str> = VPN_SERVERS.iter().map(|(c, _)| *c).collect();
+    crate::vpn::ping(&countries).await
 }
