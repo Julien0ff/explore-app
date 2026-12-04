@@ -216,6 +216,9 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 ))}
               </div>
             </Row>
+            <Row label={t('Éclairage ambiant', 'Ambient lighting')} hint={t('Teinte la fenêtre de la couleur du site affiché (et du halo des vidéos YouTube).', 'Tints the window with the colour of the site you are viewing (and the glow of YouTube videos).')}>
+              <Switch checked={s.ambient} onChange={(ambient) => s.set({ ambient })} label={t('Éclairage ambiant', 'Ambient lighting')} />
+            </Row>
             <div className="border-b border-line py-3.5">
               <div className="mb-3 text-fg">{t('Position des onglets', 'Tab position')}</div>
               <LayoutPicker

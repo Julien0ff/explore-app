@@ -164,12 +164,55 @@ async fn tunnel_via(upstream: &str, host: &str, port: u16) -> io::Result<TcpStre
     Ok(stream)
 }
 
+/// Connexion « Happy Eyeballs » (RFC 8305) : les adresses du nom sont essayées en
+/// parallèle, décalées de 250 ms, IPv6 et IPv4 alternées, et la première qui répond gagne.
+/// Essayées l'une après l'autre, une IPv6 injoignable bloquait chaque connexion jusqu'au
+/// délai maximal avant de passer à l'IPv4 : pages très lentes sur ces réseaux.
 async fn connect(addr: &str) -> io::Result<TcpStream> {
-    let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr))
+    let addrs = tokio::time::timeout(CONNECT_TIMEOUT, tokio::net::lookup_host(addr))
         .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "délai dépassé"))??;
-    stream.set_nodelay(true)?;
-    Ok(stream)
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "résolution trop longue"))??;
+    let ordered = interleave(addrs.collect());
+    if ordered.is_empty() {
+        return Err(io::Error::new(io::ErrorKind::NotFound, "aucune adresse"));
+    }
+    let mut attempts = tokio::task::JoinSet::new();
+    for (i, target) in ordered.into_iter().enumerate() {
+        attempts.spawn(async move {
+            tokio::time::sleep(STAGGER * i as u32).await;
+            tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(target))
+                .await
+                .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "délai dépassé"))?
+        });
+    }
+    let mut last = io::Error::new(io::ErrorKind::TimedOut, "délai dépassé");
+    while let Some(result) = attempts.join_next().await {
+        match result {
+            Ok(Ok(stream)) => {
+                attempts.abort_all();
+                stream.set_nodelay(true)?;
+                return Ok(stream);
+            }
+            Ok(Err(e)) => last = e,
+            Err(_) => {}
+        }
+    }
+    Err(last)
+}
+
+const STAGGER: Duration = Duration::from_millis(250);
+
+/// IPv6, IPv4, IPv6, IPv4… en gardant l'ordre du résolveur dans chaque famille.
+fn interleave(addrs: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAddr> {
+    let (v6, v4): (Vec<_>, Vec<_>) = addrs.into_iter().partition(|a| a.is_ipv6());
+    let (mut v6, mut v4) = (v6.into_iter(), v4.into_iter());
+    let mut out = Vec::new();
+    loop {
+        match (v6.next(), v4.next()) {
+            (None, None) => return out,
+            (a, b) => out.extend(a.into_iter().chain(b)),
+        }
+    }
 }
 
 async fn respond(client: &mut TcpStream, status: &str) -> io::Result<()> {
@@ -230,6 +273,23 @@ fn invalid(msg: &'static str) -> io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interleaves_families() {
+        let a = |s: &str| s.parse::<std::net::SocketAddr>().unwrap();
+        let out = interleave(vec![a("[::1]:1"), a("[::2]:1"), a("1.1.1.1:1"), a("2.2.2.2:1"), a("3.3.3.3:1")]);
+        assert_eq!(out, vec![a("[::1]:1"), a("1.1.1.1:1"), a("[::2]:1"), a("2.2.2.2:1"), a("3.3.3.3:1")]);
+    }
+
+    #[tokio::test]
+    async fn connects_quickly_to_a_listening_address() {
+        let ok = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = ok.local_addr().unwrap();
+        let start = std::time::Instant::now();
+        let s = connect(&addr.to_string()).await;
+        assert!(s.is_ok());
+        assert!(start.elapsed() < Duration::from_secs(2));
+    }
 
     #[test]
     fn parses_authorities() {
