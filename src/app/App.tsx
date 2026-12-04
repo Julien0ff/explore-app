@@ -15,7 +15,7 @@ import { CaptureDialog } from './components/CaptureDialog';
 import { Onboarding } from './components/Onboarding';
 import { WindowControls } from './components/WindowControls';
 import { Compass } from './components/Compass';
-import { NEW_TAB } from './lib/url';
+import { isInternal, NEW_TAB } from './lib/url';
 
 function Sidebar({ side }: { side: 'left' | 'right' }) {
   const t = useT();
@@ -92,7 +92,12 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
 export function App() {
   useNativeEvents();
   useWindowDrag();
-  const { tabPosition, windowStyle, showBookmarksBar } = useSettings();
+  const { tabPosition, windowStyle, showBookmarksBar, ambient } = useSettings();
+  // Éclairage ambiant : couleur de la page web affichée (pas des pages internes).
+  const ambientColor = useTabs((s) => {
+    const tab = s.tabs.find((x) => x.id === s.activeId);
+    return ambient && tab && !isInternal(tab.url) ? (tab.color ?? null) : null;
+  });
   const vertical = tabPosition === 'left' || tabPosition === 'right';
 
   // Où placer les boutons de fenêtre selon la disposition.
@@ -108,7 +113,12 @@ export function App() {
   );
 
   return (
-    <div className="flex h-full w-full">
+    <div
+      className="relative flex h-full w-full"
+      data-ambient={ambientColor ? '' : undefined}
+      style={ambientColor ? ({ '--ambient': ambientColor } as React.CSSProperties) : undefined}
+    >
+      {ambientColor && <div className="ambient-glow" aria-hidden />}
       {vertical && <Sidebar side={tabPosition} />}
       <main className="flex min-w-0 flex-1 flex-col">
         {tabPosition === 'top' && strip}

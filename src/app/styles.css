@@ -376,6 +376,35 @@ select:focus-visible {
   transform: scale(0.96);
 }
 
+/* Éclairage ambiant : la fenêtre prend la teinte du site affiché. */
+[data-ambient] {
+  --color-base: color-mix(in oklab, var(--ambient) 12%, var(--base));
+  --color-surface: color-mix(in oklab, var(--ambient) 18%, var(--surface));
+  --color-raised: color-mix(in oklab, var(--ambient) 16%, var(--raised));
+  --color-hover: color-mix(in oklab, var(--ambient) 22%, var(--hover));
+  --color-line: color-mix(in oklab, var(--ambient) 20%, var(--line));
+}
+.bg-base,
+.bg-surface,
+.bg-raised {
+  transition: background-color 0.6s ease;
+}
+.ambient-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 120px at 50% 0, color-mix(in oklab, var(--ambient) 35%, transparent), transparent),
+    radial-gradient(240px 60% at 0 30%, color-mix(in oklab, var(--ambient) 22%, transparent), transparent);
+  mix-blend-mode: screen;
+  animation: fade 0.6s ease both;
+}
+[data-mode='light'] .ambient-glow {
+  mix-blend-mode: multiply;
+  opacity: 0.6;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rise,
   .needle-spin,
