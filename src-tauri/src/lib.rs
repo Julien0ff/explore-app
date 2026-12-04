@@ -7,6 +7,7 @@ mod shield;
 mod smoke;
 mod tabs;
 mod vault;
+mod vpn;
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -107,6 +108,7 @@ pub fn run() {
             tabs::tab_navigate,
             tabs::tab_close,
             tabs::tab_url,
+            tabs::tab_fill,
             tabs::tabs_layout,
             tabs::tab_action,
             capture::tab_capture,

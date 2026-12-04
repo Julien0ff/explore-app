@@ -34,6 +34,7 @@ export const native = {
     layout: (visible: TabRect[]) => call<void>('tabs_layout', { visible }),
     action: (id: string, action: TabAction) => call<void>('tab_action', { id, action }),
     clearData: () => call<void>('clear_browsing_data'),
+    fill: (id: string, site: string, username: string, password: string) => call<void>('tab_fill', { id, site, username, password }),
   },
   shield: {
     info: () => call<ShieldInfo>('shield_info', undefined, { enabled: true, blocked: 0, list_size: 0, user_domains: [] }),
@@ -112,8 +113,11 @@ export type NativeEvents = {
   'tab:internal': { id: string; url: string };
   'tab:open': { url: string; opener: string };
   'tab:shortcut': string;
-  download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed' };
+  download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed'; size?: number | null };
   'shield:stats': number;
+  'vpn:down': null;
+  'password:fill': { id: string; site: string };
+  'password:offer': { id: string; site: string; username: string | null; password: string | null };
   'deep-link': string;
 };
 
