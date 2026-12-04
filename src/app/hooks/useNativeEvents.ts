@@ -105,8 +105,14 @@ export function useNativeEvents() {
   const presence = useSettings((s) => s.discordPresence);
   useEffect(() => void native.presence(presence), [presence]);
   useEffect(() => {
+    const off = () => {
+      localStorage.removeItem('explore:vpn');
+      const fr = useSettings.getState().language === 'fr';
+      useUi.getState().notify(fr ? 'Le serveur VPN ne répond plus : VPN désactivé, connexion directe.' : 'The VPN server stopped responding: VPN turned off, direct connection.');
+    };
     const country = localStorage.getItem('explore:vpn');
-    if (country) void native.vpn.set(country);
+    if (country) native.vpn.set(country).catch(off);
+    return on('vpn:down', off);
   }, []);
 
   // Mises à jour : vérification silencieuse au démarrage (versions publiées uniquement).

@@ -76,6 +76,8 @@ pub struct Shield {
     user: RwLock<HashSet<String>>,
     blocked: AtomicU64,
     upstream: RwLock<Option<String>>,
+    /// Le serveur VPN n'a pas répondu : il est coupé et l'interface doit le dire.
+    vpn_failed: AtomicBool,
     config_path: PathBuf,
     cache_path: PathBuf,
 }
@@ -100,6 +102,7 @@ impl Shield {
             user: RwLock::new(persisted.user_domains.into_iter().collect()),
             blocked: AtomicU64::new(0),
             upstream: RwLock::new(None),
+            vpn_failed: AtomicBool::new(false),
             config_path,
             cache_path,
         }
@@ -134,6 +137,26 @@ impl Shield {
             .iter()
             .any(|d| host == *d || host.ends_with(&format!(".{d}")));
         (!bypass).then_some(upstream)
+    }
+
+    /// Le serveur VPN `upstream` ne répond plus : on repasse en connexion directe
+    /// (un onglet bloqué sur un serveur mort ne charge plus rien) et on prévient l'interface.
+    pub fn upstream_failed(&self, upstream: &str) {
+        let mut current = self.upstream.write();
+        if current.as_deref() == Some(upstream) {
+            *current = None;
+            self.vpn_failed.store(true, Ordering::Relaxed);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn set_upstream_for_test(&self, upstream: Option<String>) {
+        *self.upstream.write() = upstream;
+    }
+
+    #[cfg(test)]
+    pub fn vpn_active(&self) -> bool {
+        self.upstream.read().is_some()
     }
 
     pub fn blocked_count(&self) -> u64 {
@@ -184,6 +207,9 @@ pub fn spawn_stats(app: AppHandle, shield: std::sync::Arc<Shield>) {
         let mut last = 0;
         loop {
             tokio::time::sleep(Duration::from_millis(800)).await;
+            if shield.vpn_failed.swap(false, Ordering::Relaxed) {
+                let _ = app.emit("vpn:down", ());
+            }
             let now = shield.blocked_count();
             if now != last {
                 last = now;
@@ -237,17 +263,26 @@ pub fn shield_unblock_domain(shield: ShieldState, domain: String) {
     shield.persist();
 }
 
+/// Un serveur qui ne répond pas couperait tous les onglets : on le vérifie avant de l'activer.
+pub async fn vpn_check(addr: &str) -> Result<(), String> {
+    crate::proxy::probe_upstream(addr)
+        .await
+        .map_err(|_| "Ce serveur VPN ne répond pas. Essayez un autre pays.".to_string())
+}
+
 #[tauri::command]
-pub fn vpn_set(shield: ShieldState, country: Option<String>) -> Result<(), String> {
+pub async fn vpn_set(shield: State<'_, std::sync::Arc<Shield>>, country: Option<String>) -> Result<(), String> {
     let upstream = match country.as_deref() {
         None => None,
-        Some(id) => Some(
-            VPN_SERVERS
+        Some(id) => {
+            let addr = VPN_SERVERS
                 .iter()
                 .find(|(c, _)| *c == id)
                 .map(|(_, addr)| addr.to_string())
-                .ok_or("Pays inconnu")?,
-        ),
+                .ok_or("Pays inconnu")?;
+            vpn_check(&addr).await?;
+            Some(addr)
+        }
     };
     *shield.upstream.write() = upstream;
     Ok(())
