@@ -14,7 +14,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 const MAX_HEAD: usize = 64 * 1024;
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 
 /// Lie le port tout de suite (avant la création des webviews) et renvoie l'adresse.
 pub fn start(shield: Arc<Shield>) -> io::Result<std::net::SocketAddr> {
@@ -84,8 +84,18 @@ async fn handle(mut client: TcpStream, shield: Arc<Shield>) -> io::Result<()> {
     let port = url.port_or_known_default().unwrap_or(80);
 
     let mut forwarded = String::with_capacity(head.len());
-    let (mut server, request_target) = match shield.upstream_for(&host) {
-        Some(upstream) => (connect(&upstream).await, target.to_string()),
+    let via_upstream = match shield.upstream_for(&host) {
+        Some(upstream) => match connect(&upstream).await {
+            Ok(server) => Some(server),
+            Err(_) => {
+                shield.upstream_failed(&upstream);
+                None
+            }
+        },
+        None => None,
+    };
+    let (mut server, request_target) = match via_upstream {
+        Some(server) => (Ok(server), target.to_string()),
         None => {
             let mut origin = url.path().to_string();
             if let Some(q) = url.query() {
@@ -120,12 +130,33 @@ async fn open_tunnel(shield: &Shield, host: &str, port: u16) -> io::Result<TcpSt
     let Some(upstream) = shield.upstream_for(host) else {
         return connect(&format_addr(host, port)).await;
     };
-    let mut stream = connect(&upstream).await?;
+    match tunnel_via(&upstream, host, port).await {
+        Ok(stream) => Ok(stream),
+        Err(_) => {
+            // Serveur VPN muet ou qui refuse : connexion directe plutôt qu'une page blanche.
+            shield.upstream_failed(&upstream);
+            connect(&format_addr(host, port)).await
+        }
+    }
+}
+
+/// Vérifie qu'un proxy amont ouvre bien un tunnel vers un site connu.
+pub async fn probe_upstream(upstream: &str) -> io::Result<()> {
+    tokio::time::timeout(Duration::from_secs(8), tunnel_via(upstream, "www.example.com", 443))
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "délai dépassé"))?
+        .map(drop)
+}
+
+async fn tunnel_via(upstream: &str, host: &str, port: u16) -> io::Result<TcpStream> {
+    let mut stream = connect(upstream).await?;
     let authority = format_addr(host, port);
     stream
         .write_all(format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n").as_bytes())
         .await?;
-    let (head, _) = read_head(&mut stream).await?;
+    let (head, _) = tokio::time::timeout(CONNECT_TIMEOUT, read_head(&mut stream))
+        .await
+        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "délai dépassé"))??;
     let status = String::from_utf8_lossy(&head);
     if status.split(' ').nth(1) != Some("200") {
         return Err(io::Error::other("le proxy VPN a refusé la connexion"));
@@ -217,7 +248,8 @@ mod tests {
         let shield = Arc::new(Shield::load(dir));
 
         // Serveur « distant » factice qui renvoie ce qu'il reçoit.
-        let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        // 127.0.0.2 : hors de la liste des adresses qui contournent le VPN.
+        let echo = TcpListener::bind("127.0.0.2:0").await.unwrap();
         let echo_addr = echo.local_addr().unwrap();
         tokio::spawn(async move {
             let (mut s, _) = echo.accept().await.unwrap();
@@ -243,11 +275,14 @@ mod tests {
         c.read_to_string(&mut resp).await.unwrap();
         assert!(resp.starts_with("HTTP/1.1 403"), "{resp}");
 
+        // VPN sur un serveur mort : connexion directe, et le VPN est coupé.
+        shield.set_upstream_for_test(Some("127.0.0.1:1".into()));
         let mut c = TcpStream::connect(proxy_addr).await.unwrap();
         c.write_all(format!("CONNECT {echo_addr} HTTP/1.1\r\n\r\nhello").as_bytes()).await.unwrap();
         let mut buf = vec![0u8; 39 + 5];
         c.read_exact(&mut buf).await.unwrap();
         assert_eq!(&buf[..39], b"HTTP/1.1 200 Connection Established\r\n\r\n");
         assert_eq!(&buf[39..], b"hello");
+        assert!(!shield.vpn_active());
     }
 }

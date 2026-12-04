@@ -297,6 +297,9 @@ function Privacy() {
       <Row label={t('Statut Discord', 'Discord status')} hint={t('Affiche « En train de naviguer sur Explore » sur votre profil Discord.', 'Shows “Browsing with Explore” on your Discord profile.')}>
         <Switch checked={s.discordPresence} onChange={(discordPresence) => s.set({ discordPresence })} label={t('Statut Discord', 'Discord status')} />
       </Row>
+      <Row label={t('Mots de passe', 'Passwords')} hint={t('Propose d’enregistrer les identifiants après une connexion et les remplit quand vous cliquez dans le formulaire du même site.', 'Offers to save sign-ins after you log in and fills them when you click into the same site’s form.')}>
+        <Switch checked={s.savePasswords} onChange={(savePasswords) => s.set({ savePasswords })} label={t('Mots de passe', 'Passwords')} />
+      </Row>
       <Row label={t('Données des sites', 'Site data')} hint={t('Cookies, cache et stockage des sites. Vous serez déconnecté des sites.', 'Cookies, cache and site storage. You will be signed out of websites.')}>
         <button
           className="btn"

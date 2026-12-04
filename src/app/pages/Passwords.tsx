@@ -7,9 +7,10 @@ import { hostOf, uid } from '../lib/url';
 import { Favicon } from '../components/Favicon';
 import { generatePassword } from '../lib/password';
 import { Dialog } from '../components/Overlays';
+import type { PasswordEntry } from '../lib/passwords';
 import { Empty, PageShell } from './PageShell';
 
-type Entry = { id: string; site: string; username: string; password: string; note?: string; updatedAt: number };
+type Entry = PasswordEntry;
 
 function strength(pw: string): 0 | 1 | 2 | 3 {
   let score = 0;
