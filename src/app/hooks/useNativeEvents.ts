@@ -110,9 +110,13 @@ export function useNativeEvents() {
       const fr = useSettings.getState().language === 'fr';
       useUi.getState().notify(fr ? 'Le serveur VPN ne répond plus : VPN désactivé, connexion directe.' : 'The VPN server stopped responding: VPN turned off, direct connection.');
     };
-    const country = localStorage.getItem('explore:vpn');
-    if (country) native.vpn.set(country).catch(off);
-    return on('vpn:down', off);
+    // Serveur tombé : on en cherche un autre dans le même pays avant d'abandonner.
+    const reconnect = () => {
+      const country = localStorage.getItem('explore:vpn');
+      if (country) native.vpn.set(country).catch(off);
+    };
+    reconnect();
+    return on('vpn:down', reconnect);
   }, []);
 
   // Mises à jour : vérification silencieuse au démarrage (versions publiées uniquement).

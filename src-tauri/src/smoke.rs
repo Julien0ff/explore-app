@@ -19,7 +19,7 @@ window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'smoke:ui', payl
 
 const NET_UI: &str = r#"
 Promise.all([
-  fetch('https://firestore.googleapis.com/').then((r) => 'firestore ' + r.status, (e) => 'firestore bloqué : ' + e),
+  fetch('https://firestore.googleapis.com/', { mode: 'no-cors' }).then(() => 'firestore joignable', (e) => 'firestore bloqué : ' + e),
   new Promise((res) => {
     const i = new Image();
     i.onload = () => res('vignette ' + i.naturalWidth + 'x' + i.naturalHeight);
@@ -82,6 +82,11 @@ pub fn spawn(app: &AppHandle) {
         // Serveur VPN mort : il doit être refusé, pas activé.
         let r = crate::shield::vpn_check("127.0.0.1:1").await;
         log(format!("vpn serveur mort -> {r:?}"));
+        for country in ["fr", "us"] {
+            let start = std::time::Instant::now();
+            let r = crate::vpn::pick(country).await;
+            log(format!("vpn {country} -> {} ({} ms)", if r.is_ok() { "serveur trouvé" } else { "aucun" }, start.elapsed().as_millis()));
+        }
         tokio::time::sleep(Duration::from_secs(10)).await;
         ui(READ_UI);
         log(captures(&app).await);
