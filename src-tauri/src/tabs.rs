@@ -56,6 +56,8 @@ struct DownloadPayload {
     path: Option<String>,
     filename: String,
     state: &'static str,
+    /// Taille du fichier terminé, en octets.
+    size: Option<u64>,
 }
 
 /// Raccourcis clavier relayés depuis les pages web vers l'interface.
@@ -301,6 +303,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
                             path: Some(destination.to_string_lossy().into()),
                             filename,
                             state: "progressing",
+                            size: None,
                         });
                     }
                     DownloadEvent::Finished { url, path, success } => {
@@ -309,11 +312,13 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
                             .and_then(|p| p.file_name())
                             .map(|n| n.to_string_lossy().into_owned())
                             .unwrap_or_default();
+                        let size = path.as_ref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len());
                         emit(&app, "download", DownloadPayload {
                             url: url.to_string(),
                             path: path.map(|p| p.to_string_lossy().into()),
                             filename,
                             state: if success { "completed" } else { "failed" },
+                            size,
                         });
                     }
                     _ => {}

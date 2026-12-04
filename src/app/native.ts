@@ -113,7 +113,7 @@ export type NativeEvents = {
   'tab:internal': { id: string; url: string };
   'tab:open': { url: string; opener: string };
   'tab:shortcut': string;
-  download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed' };
+  download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed'; size?: number | null };
   'shield:stats': number;
   'vpn:down': null;
   'password:fill': { id: string; site: string };

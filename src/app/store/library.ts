@@ -13,6 +13,7 @@ export type Download = {
   path?: string;
   state: 'progressing' | 'completed' | 'failed';
   startedAt: number;
+  size?: number;
 };
 export type Account = { id: string; email: string; name: string; avatar?: string };
 
@@ -40,6 +41,7 @@ type LibraryStore = {
 
   trackDownload: (d: Omit<Download, 'startedAt'>) => void;
   clearDownloads: () => void;
+  removeDownload: (startedAt: number, url: string) => void;
 
   setAccount: (user: CloudUser | null) => void;
   pull: () => Promise<void>;
@@ -157,6 +159,7 @@ export const useLibrary = create<LibraryStore>()(
         });
       },
       clearDownloads: () => set((s) => ({ downloads: s.downloads.filter((d) => d.state === 'progressing') })),
+      removeDownload: (startedAt, url) => set((s) => ({ downloads: s.downloads.filter((d) => !(d.startedAt === startedAt && d.url === url)) })),
 
       setAccount(user) {
         if (!user) return set({ account: null });

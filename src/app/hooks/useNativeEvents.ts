@@ -45,7 +45,7 @@ export function useNativeEvents() {
       }),
       on('tab:shortcut', (combo) => runShortcut(combo, t)),
       on('download', (d) => {
-        library().trackDownload(d);
+        library().trackDownload({ ...d, size: d.size ?? undefined });
         if (d.state === 'progressing') useUi.getState().setPanel('downloads');
         if (d.state === 'completed') useUi.getState().notify(t(`Téléchargé : ${d.filename}`, `Downloaded: ${d.filename}`));
       }),
