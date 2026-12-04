@@ -37,7 +37,7 @@ jobs:
           # Une seule annotation (GitHub n'en garde que 10 par étape) ; %0A = retour à la ligne.
           Write-Output ("::notice title=smoke::" + ((Get-Content $log) -join '%0A'))
 
-  # La capture d'écran a du code propre à macOS : il doit au moins compiler.
+  # Code propre à macOS (capture, profils) : compilation, clippy, puis le test réel.
   macos-check:
     runs-on: macos-latest
     steps:
@@ -64,3 +64,18 @@ jobs:
             echo "::error title=clippy::$(grep -E '^(src|error|warning)' clippy.txt | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           fi
+      - run: npx tauri build --debug --no-bundle
+      # Même test qu'en Windows, avec le temps de chargement de chaque page.
+      - name: Run
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/smoke.txt"
+          export EXPLORE_SMOKE="$log"
+          for phase in 1 2; do
+            export EXPLORE_SMOKE_PHASE=$phase
+            src-tauri/target/debug/explore & pid=$!
+            for i in $(seq 150); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+            if kill -0 $pid 2>/dev/null; then echo "phase $phase timeout: app still running" >> "$log"; kill -9 $pid; fi
+            wait $pid; echo "phase $phase exit code: $?" >> "$log"
+          done
+          echo "::notice title=smoke-macos::$(sed 's/%/%25/g' "$log" | awk '{printf "%s%%0A", $0}')"

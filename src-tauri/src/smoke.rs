@@ -32,9 +32,11 @@ Promise.all([
 pub fn spawn(app: &AppHandle) {
     let Ok(path) = std::env::var("EXPLORE_SMOKE") else { return };
     let phase2 = std::env::var("EXPLORE_SMOKE_PHASE").is_ok_and(|p| p == "2");
+    let start = std::time::Instant::now();
     let log = move |line: String| {
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-            let _ = writeln!(f, "{line}");
+            // Temps écoulé depuis le lancement : mesure la durée de chargement des pages.
+            let _ = writeln!(f, "[{:>6} ms] {line}", start.elapsed().as_millis());
         }
     };
     for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down"] {
