@@ -74,6 +74,7 @@ export type Settings = {
   shortcuts: Record<ActionId, string>;
   discordPresence: boolean;
   savePasswords: boolean;
+  ambient: boolean;
   cloudSync: boolean;
   restoreTabs: boolean;
   readerDark: boolean;
@@ -101,6 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcuts: DEFAULT_SHORTCUTS,
   discordPresence: true,
   savePasswords: true,
+  ambient: true,
   cloudSync: true,
   restoreTabs: true,
   readerDark: true,

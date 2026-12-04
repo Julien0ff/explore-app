@@ -17,6 +17,8 @@ export type Tab = {
   reader: boolean;
   splitWith: string | null;
   splitDir: 'row' | 'column';
+  /** Couleur dominante de la page, pour l'éclairage ambiant. */
+  color?: string | null;
 };
 
 type ClosedTab = { url: string; title: string; index: number };

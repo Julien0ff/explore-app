@@ -38,6 +38,7 @@ export function useNativeEvents() {
           else library().retitle(nextUrl, title);
         }
       }),
+      on('tab:color', ({ id, color }) => known(id) && tabs().patch(id, { color })),
       on('tab:internal', ({ id, url }) => known(id) && tabs().load(id, url)),
       on('tab:open', ({ url, opener }) => {
         const parent = known(opener);
