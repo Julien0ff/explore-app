@@ -108,6 +108,7 @@ pub fn run() {
             tabs::tab_navigate,
             tabs::tab_close,
             tabs::tab_url,
+            tabs::tab_fill,
             tabs::tabs_layout,
             tabs::tab_action,
             capture::tab_capture,

@@ -73,6 +73,7 @@ export type Settings = {
   searchEngine: SearchEngine;
   shortcuts: Record<ActionId, string>;
   discordPresence: boolean;
+  savePasswords: boolean;
   cloudSync: boolean;
   restoreTabs: boolean;
   readerDark: boolean;
@@ -99,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   searchEngine: 'explore',
   shortcuts: DEFAULT_SHORTCUTS,
   discordPresence: true,
+  savePasswords: true,
   cloudSync: true,
   restoreTabs: true,
   readerDark: true,

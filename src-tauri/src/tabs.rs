@@ -77,6 +77,122 @@ const SHORTCUT_BRIDGE: &str = r#"
 })();
 "#;
 
+/// Mots de passe : propose l'enregistrement après une connexion, et demande le
+/// remplissage quand l'utilisateur clique ou tape dans un champ de connexion.
+/// Même canal que les raccourcis (`window.open("explore://password/…")`) ; l'application
+/// relit elle-même l'adresse de l'onglet, la page ne choisit pas le site.
+const PASSWORD_BRIDGE: &str = r#"
+(() => {
+  if (window.top !== window) return;
+  const send = (kind, data) => window.open('explore://password/' + kind + '?' + new URLSearchParams(data));
+  const fields = (root) => {
+    const password = root.querySelector('input[type=password]');
+    if (!password) return null;
+    const inputs = [...(password.form || document).querySelectorAll('input')];
+    const before = inputs.slice(0, inputs.indexOf(password)).reverse();
+    const user = before.find((i) => /^(email|text|tel)$/.test(i.type) && i.offsetParent !== null);
+    return { password, user };
+  };
+  let asked = false;
+  const ask = (e) => {
+    if (asked || !e.isTrusted) return;
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || !(t.type === 'password' || t.autocomplete === 'username' || /^(email|text)$/.test(t.type))) return;
+    const f = fields(t.form || document);
+    if (!f || (t !== f.password && t !== f.user)) return;
+    asked = true;
+    send('fill', {});
+  };
+  addEventListener('pointerdown', ask, true);
+  addEventListener('keydown', ask, true);
+  let last = '';
+  const offer = (root) => {
+    const f = fields(root);
+    if (!f || !f.password.value) return;
+    const data = { username: f.user ? f.user.value : '', password: f.password.value };
+    const key = data.username + '\n' + data.password;
+    if (key === last) return;
+    last = key;
+    send('offer', data);
+  };
+  addEventListener('submit', (e) => offer(e.target), true);
+  addEventListener('click', (e) => {
+    const b = e.target instanceof Element && e.target.closest('button, input[type=submit]');
+    if (b && e.isTrusted) setTimeout(() => offer(b.closest('form') || document), 0);
+  }, true);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.isTrusted && e.target instanceof HTMLInputElement) offer(e.target.form || document);
+  }, true);
+  window.__exploreFill = (username, password) => {
+    const f = fields(document);
+    if (!f) return;
+    const set = (input, value) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    if (f.user && username && !f.user.value) set(f.user, username);
+    set(f.password, password);
+    last = username + '\n' + password;
+  };
+})();
+"#;
+
+#[derive(Clone, Serialize)]
+struct PasswordPayload {
+    id: String,
+    site: String,
+    username: Option<String>,
+    password: Option<String>,
+}
+
+/// Hôte sans `www.`, pour comparer un site enregistré à l'onglet.
+fn bare_host(url: &str) -> Option<String> {
+    let parsed = url::Url::parse(url).or_else(|_| url::Url::parse(&format!("https://{url}"))).ok()?;
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    Some(host.strip_prefix("www.").unwrap_or(&host).to_string())
+}
+
+/// L'entrée enregistrée pour `site` vaut-elle pour la page `host` (même site ou sous-domaine) ?
+fn site_matches(site: &str, host: &str) -> bool {
+    match (bare_host(site), bare_host(host)) {
+        (Some(site), Some(host)) => host == site || host.ends_with(&format!(".{site}")),
+        _ => false,
+    }
+}
+
+fn password_request(app: &AppHandle, id: &str, webview: &tauri::Webview, url: &url::Url) {
+    let Some(kind) = url.path().strip_prefix('/') else { return };
+    let Some(site) = webview.url().ok().filter(|u| u.scheme() == "https").and_then(|u| bare_host(u.as_str())) else {
+        return; // jamais de mot de passe sur une page non chiffrée
+    };
+    let param = |name: &str| url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned());
+    match kind {
+        "fill" => emit(app, "password:fill", PasswordPayload { id: id.into(), site, username: None, password: None }),
+        "offer" => emit(app, "password:offer", PasswordPayload {
+            id: id.into(),
+            site,
+            username: param("username"),
+            password: param("password").filter(|p| !p.is_empty()),
+        }),
+        _ => {}
+    }
+}
+
+/// Remplit le formulaire de connexion de l'onglet, si l'entrée correspond bien au site affiché.
+#[tauri::command]
+pub fn tab_fill(tabs: State<Tabs>, id: String, site: String, username: String, password: String) -> Result<(), String> {
+    let webview = tabs.webview(&id).ok_or("onglet inconnu")?;
+    let url = webview.url().map_err(|e| e.to_string())?;
+    if url.scheme() != "https" || !url.host_str().is_some_and(|h| site_matches(&site, h)) {
+        return Err("ce mot de passe n'est pas pour ce site".into());
+    }
+    let args = serde_json::to_string(&[username, password]).map_err(|e| e.to_string())?;
+    webview
+        .eval(format!("window.__exploreFill && window.__exploreFill(...{args})"))
+        .map_err(|e| e.to_string())
+}
+
 fn label(id: &str) -> String {
     let clean: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     format!("tab-{clean}")
@@ -128,6 +244,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         .proxy_url(tabs.proxy.clone())
         .incognito(private)
         .initialization_script(SHORTCUT_BRIDGE)
+        .initialization_script(PASSWORD_BRIDGE)
         .on_page_load({
             let (app, id) = (app.clone(), id.clone());
             move |_, payload| {
@@ -161,6 +278,10 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
             move |url, _| {
                 if let Some(combo) = url.as_str().strip_prefix("explore://shortcut/") {
                     emit(&app, "tab:shortcut", combo.to_string());
+                } else if url.scheme() == "explore" && url.host_str() == Some("password") {
+                    if let Some(webview) = app.state::<Tabs>().webview(&id) {
+                        password_request(&app, &id, &webview, &url);
+                    }
                 } else {
                     emit(&app, "tab:open", OpenRequest { url: url.to_string(), opener: id.clone() });
                 }
@@ -396,5 +517,20 @@ mod tests {
         std::fs::write(dir.join("a.txt"), "").unwrap();
         assert_eq!(unique_path(&dir, "a.txt"), dir.join("a (1).txt"));
         assert_eq!(unique_path(&dir, "b.txt"), dir.join("b.txt"));
+    }
+}
+
+#[cfg(test)]
+mod password_tests {
+    use super::site_matches;
+
+    #[test]
+    fn matches_same_site_and_subdomains_only() {
+        assert!(site_matches("github.com", "github.com"));
+        assert!(site_matches("https://www.github.com/login", "github.com"));
+        assert!(site_matches("github.com", "gist.github.com"));
+        assert!(!site_matches("github.com", "evilgithub.com"));
+        assert!(!site_matches("github.com", "github.com.evil.io"));
+        assert!(!site_matches("", "github.com"));
     }
 }
