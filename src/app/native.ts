@@ -114,6 +114,7 @@ export type NativeEvents = {
   'tab:shortcut': string;
   download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed' };
   'shield:stats': number;
+  'vpn:down': null;
   'deep-link': string;
 };
 

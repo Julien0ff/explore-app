@@ -17,6 +17,18 @@ window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'smoke:ui', payl
 }) });
 "#;
 
+const NET_UI: &str = r#"
+Promise.all([
+  fetch('https://firestore.googleapis.com/').then((r) => 'firestore ' + r.status, (e) => 'firestore bloqué : ' + e),
+  new Promise((res) => {
+    const i = new Image();
+    i.onload = () => res('vignette ' + i.naturalWidth + 'x' + i.naturalHeight);
+    i.onerror = () => res('vignette en erreur');
+    i.src = '__THUMB__';
+  }),
+]).then((r) => window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'smoke:net', payload: r.join(' ; ') }));
+"#;
+
 pub fn spawn(app: &AppHandle) {
     let Ok(path) = std::env::var("EXPLORE_SMOKE") else { return };
     let phase2 = std::env::var("EXPLORE_SMOKE_PHASE").is_ok_and(|p| p == "2");
@@ -25,7 +37,7 @@ pub fn spawn(app: &AppHandle) {
             let _ = writeln!(f, "{line}");
         }
     };
-    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui"] {
+    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down"] {
         let log = log.clone();
         app.listen_any(event, move |e| log(format!("{event} {}", e.payload())));
     }
@@ -56,11 +68,20 @@ pub fn spawn(app: &AppHandle) {
         let _ = app.emit("deep-link", "explore://auth?state=autre&access_token=faux");
         tokio::time::sleep(Duration::from_millis(1500)).await;
         ui(READ_UI);
+        let mut thumbnail = String::new();
         for kind in ["images", "videos", "news"] {
             let k = serde_json::from_value(serde_json::json!(kind)).expect("type");
-            let n = crate::search::search_vertical("chat".into(), k, None).await.len();
-            log(format!("search {kind}: {n} résultats"));
+            let results = crate::search::search_vertical("chat".into(), k, None).await;
+            if kind == "images" {
+                thumbnail = results.first().and_then(|r| r["thumbnail"].as_str()).unwrap_or_default().to_string();
+            }
+            log(format!("search {kind}: {} résultats", results.len()));
         }
+        // Réseau de l'interface : Firebase (CSP) et une vignette d'image (via le proxy local).
+        ui(&NET_UI.replace("__THUMB__", &thumbnail.replace('\'', "%27")));
+        // Serveur VPN mort : il doit être refusé, pas activé.
+        let r = crate::shield::vpn_check("127.0.0.1:1").await;
+        log(format!("vpn serveur mort -> {r:?}"));
         tokio::time::sleep(Duration::from_secs(10)).await;
         ui(READ_UI);
         log(captures(&app).await);
