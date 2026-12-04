@@ -3,6 +3,7 @@ import { native, on, isTauri } from '../native';
 import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
+import { entriesFor, offerKind, rememberPassword } from '../lib/passwords';
 import { useUi } from '../store/ui';
 import { runShortcut } from '../lib/actions';
 import { comboFromEvent } from '../lib/keys';
@@ -49,8 +50,30 @@ export function useNativeEvents() {
         if (d.state === 'completed') useUi.getState().notify(t(`Téléchargé : ${d.filename}`, `Downloaded: ${d.filename}`));
       }),
       on('deep-link', openLink),
+      on('password:fill', ({ id, site }) => {
+        if (!useSettings.getState().savePasswords) return;
+        void entriesFor(site).then(([entry]) => entry && native.tabs.fill(id, entry.site, entry.username, entry.password));
+      }),
+      on('password:offer', ({ id, site, username, password }) => void offerPassword(id, site, username ?? '', password)),
     ];
     void native.pendingLinks().then((urls) => urls.forEach(openLink));
+
+    async function offerPassword(id: string, site: string, username: string, password: string | null) {
+      if (!password || !useSettings.getState().savePasswords || known(id)?.isPrivate) return;
+      const kind = await offerKind(site, username, password);
+      if (!kind) return;
+      const who = username ? ` (${username})` : '';
+      useUi.getState().ask({
+        title: kind === 'new' ? t(`Enregistrer le mot de passe pour ${site} ?`, `Save password for ${site}?`) : t(`Mettre à jour le mot de passe pour ${site} ?`, `Update password for ${site}?`),
+        body: t(`Il sera chiffré sur cet ordinateur${who} et rempli à votre prochaine connexion.`, `It will be encrypted on this computer${who} and filled next time you sign in.`),
+        confirm: kind === 'new' ? t('Enregistrer', 'Save') : t('Mettre à jour', 'Update'),
+        onConfirm: () =>
+          void rememberPassword(site, username, password).then(
+            () => useUi.getState().notify(t('Mot de passe enregistré', 'Password saved')),
+            (e) => useUi.getState().notify(String(e)),
+          ),
+      });
+    }
 
     function openLink(url: string) {
       if (url.startsWith('explore://auth')) void handleAuth(url);
