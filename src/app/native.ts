@@ -116,6 +116,7 @@ export type NativeEvents = {
   download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed'; size?: number | null };
   'shield:stats': number;
   'vpn:down': null;
+  'tab:color': { id: string; color: string | null };
   'password:fill': { id: string; site: string };
   'password:offer': { id: string; site: string; username: string | null; password: string | null };
   'deep-link': string;

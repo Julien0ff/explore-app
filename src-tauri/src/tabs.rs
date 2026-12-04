@@ -140,6 +140,70 @@ const PASSWORD_BRIDGE: &str = r#"
 })();
 "#;
 
+/// Éclairage ambiant : la couleur dominante de la page (theme-color, halo des vidéos
+/// YouTube, sinon fond de la page), renvoyée seulement quand elle change.
+const AMBIENT_BRIDGE: &str = r#"
+(() => {
+  if (window.top !== window) return;
+  const hex = (css) => {
+    const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(css || '');
+    if (m) return m[4] !== undefined && +m[4] < 0.5 ? null : '#' + [m[1], m[2], m[3]].map((n) => (+n).toString(16).padStart(2, '0')).join('');
+    const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((css || '').trim());
+    if (!h) return null;
+    const v = h[1].length === 3 ? [...h[1]].map((c) => c + c).join('') : h[1];
+    return '#' + v.toLowerCase();
+  };
+  const probe = document.createElement('i');
+  const resolve = (css) => {
+    if (!css) return null;
+    const direct = hex(css);
+    if (direct) return direct;
+    probe.style.color = css;
+    document.documentElement.appendChild(probe);
+    const out = hex(getComputedStyle(probe).color);
+    probe.remove();
+    return out;
+  };
+  const video = () => {
+    const canvas = document.querySelector('#cinematics canvas');
+    if (!canvas) return null;
+    try {
+      const d = canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 2, 1, 1).data;
+      return d[3] > 50 ? hex('rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')') : null;
+    } catch { return null; }
+  };
+  const pick = () => {
+    const metas = [...document.querySelectorAll('meta[name=theme-color]')];
+    const meta = metas.find((m) => !m.media || matchMedia(m.media).matches) || metas[0];
+    return video() || resolve(meta && meta.content) || hex(getComputedStyle(document.body || document.documentElement).backgroundColor) || hex(getComputedStyle(document.documentElement).backgroundColor);
+  };
+  let last = '';
+  const report = () => {
+    if (document.visibilityState !== 'visible' || !document.documentElement) return;
+    const color = pick() || 'none';
+    if (color === last) return;
+    last = color;
+    window.open('explore://ambient/?c=' + encodeURIComponent(color));
+  };
+  addEventListener('load', report);
+  addEventListener('pageshow', report);
+  document.addEventListener('visibilitychange', report);
+  setInterval(report, 2000);
+})();
+"#;
+
+/// Couleur `#rrggbb` envoyée par une page, ou rien si elle est mal formée.
+fn ambient_color(url: &url::Url) -> Option<String> {
+    let c = url.query_pairs().find(|(k, _)| k == "c")?.1.to_ascii_lowercase();
+    (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())).then_some(c)
+}
+
+#[derive(Clone, Serialize)]
+struct AmbientPayload {
+    id: String,
+    color: Option<String>,
+}
+
 #[derive(Clone, Serialize)]
 struct PasswordPayload {
     id: String,
@@ -247,6 +311,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         .incognito(private)
         .initialization_script(SHORTCUT_BRIDGE)
         .initialization_script(PASSWORD_BRIDGE)
+        .initialization_script(AMBIENT_BRIDGE)
         .on_page_load({
             let (app, id) = (app.clone(), id.clone());
             move |_, payload| {
@@ -280,6 +345,8 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
             move |url, _| {
                 if let Some(combo) = url.as_str().strip_prefix("explore://shortcut/") {
                     emit(&app, "tab:shortcut", combo.to_string());
+                } else if url.scheme() == "explore" && url.host_str() == Some("ambient") {
+                    emit(&app, "tab:color", AmbientPayload { id: id.clone(), color: ambient_color(&url) });
                 } else if url.scheme() == "explore" && url.host_str() == Some("password") {
                     if let Some(webview) = app.state::<Tabs>().webview(&id) {
                         password_request(&app, &id, &webview, &url);
@@ -527,7 +594,16 @@ mod tests {
 
 #[cfg(test)]
 mod password_tests {
-    use super::site_matches;
+    use super::{ambient_color, site_matches};
+
+    #[test]
+    fn ambient_color_is_strict_hex() {
+        let c = |q: &str| ambient_color(&url::Url::parse(&format!("explore://ambient/?c={q}")).unwrap());
+        assert_eq!(c("%23FF0080").as_deref(), Some("#ff0080"));
+        assert_eq!(c("none"), None);
+        assert_eq!(c("%23ff00"), None);
+        assert_eq!(c("red;x"), None);
+    }
 
     #[test]
     fn matches_same_site_and_subdomains_only() {
