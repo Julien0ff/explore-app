@@ -4,7 +4,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { isMobileTauri, nativeTabsMobile } from './mobile/bridge';
+import { isMobileTauri, nativeTabsMobile, tabsMobile } from './mobile/bridge';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -55,6 +55,8 @@ export const native = {
     setEnabled: (enabled: boolean) => call<void>('shield_set_enabled', { enabled }),
     block: (domain: string) => call<void>('shield_block_domain', { domain }),
     unblock: (domain: string) => call<void>('shield_unblock_domain', { domain }),
+    /** Mobile : état et liste complète, pour le bloqueur du plugin. */
+    domains: () => call<{ enabled: boolean; domains: string[] }>('shield_domains', undefined, { enabled: false, domains: [] }),
   },
   vpn: {
     set: (country: string | null) => call<void>('vpn_set', { country }),
@@ -75,15 +77,18 @@ export const native = {
   /** Liens explore:// reçus au lancement, avant que l'interface écoute. */
   pendingLinks: () => call<string[]>('take_deep_links', undefined, []),
   defaultBrowser: {
-    status: () => call<DefaultBrowserStatus>('default_browser_status', undefined, { supported: false, isDefault: false }),
+    status: () =>
+      isMobileTauri ? tabsMobile.defaultBrowserStatus() : call<DefaultBrowserStatus>('default_browser_status', undefined, { supported: false, isDefault: false }),
     /** Déclare Explore comme navigateur ; le système demande ensuite à l'utilisateur de confirmer. */
-    set: () => call<void>('default_browser_set'),
+    set: () => (isMobileTauri ? tabsMobile.defaultBrowserSet() : call<void>('default_browser_set')),
   },
   presence: (enabled: boolean) => call<void>('presence_set', { enabled }),
   importBookmarks: () => call<string | null>('import_bookmarks_file', undefined, null),
 
   async openExternal(url: string) {
     if (!isTauri) return void window.open(url, '_blank');
+    // Android : jamais Explore lui-même (navigateur par défaut) ; Google refuse les connexions dans une vue web.
+    if (isMobileTauri && url.startsWith('https://')) return tabsMobile.openOutside(url);
     const { openUrl } = await import('@tauri-apps/plugin-opener');
     await openUrl(url);
   },
@@ -94,6 +99,7 @@ export const native = {
   },
   async openPath(path: string) {
     if (!isTauri) return;
+    if (path.startsWith('download:')) return tabsMobile.openDownload(path);
     const { openPath } = await import('@tauri-apps/plugin-opener');
     await openPath(path);
   },
@@ -134,6 +140,8 @@ export type NativeEvents = {
   'tab:shortcut': string;
   download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed'; size?: number | null };
   'shield:stats': number;
+  /** Mobile : la liste distante du bouclier vient d'arriver, à renvoyer au plugin. */
+  'shield:list': null;
   'vpn:down': null;
   'password:fill': { id: string; site: string };
   'password:offer': { id: string; site: string; username: string | null; password: string | null };

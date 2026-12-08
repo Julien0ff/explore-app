@@ -10,8 +10,6 @@ mod proxy;
 #[cfg(desktop)]
 mod script;
 #[cfg(desktop)]
-mod shield;
-#[cfg(desktop)]
 mod smoke;
 #[cfg(desktop)]
 mod tabs;
@@ -20,16 +18,16 @@ mod vault;
 #[cfg(desktop)]
 mod vpn;
 // Communs au bureau et au mobile.
+mod shield;
 mod search;
 mod services;
 
 #[cfg(desktop)]
 use std::sync::atomic::AtomicBool;
-#[cfg(desktop)]
 use std::sync::Arc;
 #[cfg(desktop)]
-use tauri::{Emitter, LogicalPosition, Manager, Url, WebviewBuilder};
-use tauri::WebviewUrl;
+use tauri::{LogicalPosition, Url, WebviewBuilder};
+use tauri::{Emitter, Manager, WebviewUrl};
 #[cfg(desktop)]
 use tauri_plugin_deep_link::DeepLinkExt;
 #[cfg(desktop)]
@@ -78,12 +76,33 @@ fn run_mobile() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_explore_tabs::init())
         .setup(|app| {
+            // Bouclier : la liste est confiée au plugin explore-tabs par l'interface (shield_domains),
+            // et de nouveau quand la liste distante arrive (évènement shield:list).
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let shield = Arc::new(shield::Shield::load(data_dir));
+            tauri::async_runtime::spawn({
+                let shield = shield.clone();
+                let app = app.handle().clone();
+                async move {
+                    if shield.refresh().await {
+                        let _ = app.emit("shield:list", ());
+                    }
+                }
+            });
+            app.manage(shield);
+
             tauri::WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .background_color(NIGHT)
                 .build()?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            shield::shield_info,
+            shield::shield_domains,
+            shield::shield_set_enabled,
+            shield::shield_block_domain,
+            shield::shield_unblock_domain,
             search::search_web,
             search::search_vertical,
             search::search_suggest,
@@ -200,6 +219,7 @@ fn run_desktop() {
             capture::capture_reveal,
             tabs::clear_browsing_data,
             shield::shield_info,
+            shield::shield_domains,
             shield::shield_set_enabled,
             shield::shield_block_domain,
             shield::shield_unblock_domain,

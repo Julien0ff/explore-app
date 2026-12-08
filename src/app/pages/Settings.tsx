@@ -46,15 +46,24 @@ function DefaultBrowserRow() {
   }, []);
 
   if (!status?.supported) return null;
+  // Le système demande confirmation dans sa propre fenêtre : on relit l'état jusqu'à la réponse (1 min au plus).
   const makeDefault = () =>
     native.defaultBrowser.set().then(
-      () => native.defaultBrowser.status().then(setStatus),
+      () => {
+        let tries = 0;
+        const poll = setInterval(() => {
+          void native.defaultBrowser.status().then((s) => {
+            setStatus(s);
+            if (s.isDefault || ++tries >= 60) clearInterval(poll);
+          });
+        }, 1000);
+      },
       (e) => useUi.getState().notify(e instanceof Error ? e.message : String(e)),
     );
   return (
     <Row label={t('Navigateur par défaut', 'Default browser')} hint={t('Les liens ouverts depuis les autres applications s’ouvriront dans Explore.', 'Links opened from other apps will open in Explore.')}>
       {status.isDefault ? (
-        <span className="text-muted">✓ {t('Explore est votre navigateur par défaut', 'Explore is your default browser')}</span>
+        <span className="text-muted">✓ {t('Explore est par défaut', 'Explore is the default')}</span>
       ) : (
         <button className="btn" onClick={() => void makeDefault()}>
           {t('Définir par défaut', 'Make default')}
@@ -194,7 +203,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 options={(Object.keys(SEARCH_ENGINES) as SearchEngine[]).map((e) => [e, SEARCH_ENGINES[e].name])}
               />
             </Row>
-            {!isMobile && <DefaultBrowserRow />}
+            <DefaultBrowserRow />
             <Row label={t('Rouvrir les onglets au démarrage', 'Reopen tabs on startup')} hint={t('Les onglets privés ne sont jamais conservés.', 'Private tabs are never kept.')}>
               <Switch checked={s.restoreTabs} onChange={(restoreTabs) => s.set({ restoreTabs })} label={t('Rouvrir les onglets', 'Reopen tabs')} />
             </Row>
@@ -424,7 +433,7 @@ function Account() {
   if (!account)
     return (
       <div className="py-3.5">
-        <p className="mb-4 max-w-[52ch] text-muted">{t('Connectez-vous pour retrouver votre historique et vos favoris sur tous vos ordinateurs.', 'Sign in to get your history and bookmarks on all your computers.')}</p>
+        <p className="mb-4 max-w-[52ch] text-muted">{t('Connectez-vous pour retrouver votre historique et vos favoris sur tous vos appareils.', 'Sign in to get your history and bookmarks on all your devices.')}</p>
         <div className="flex gap-2">
           <button className="btn-primary" onClick={() => openDialog('auth', 'login')}>
             {t('Se connecter', 'Sign in')}

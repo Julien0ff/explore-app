@@ -3,6 +3,10 @@
 //! Le blocage se fait au niveau du nom d'hôte, dans le proxy local par lequel
 //! passent tous les onglets (voir `proxy.rs`). C'est le même principe qu'un
 //! bloqueur DNS : indépendant du moteur web (WebView2, WebKit, WebKitGTK).
+//!
+//! Sur mobile, pas de proxy : la liste (même source) est confiée au plugin explore-tabs, qui
+//! bloque les requêtes des pages lui-même. Le VPN n'y existe pas.
+#![cfg_attr(mobile, allow(dead_code))]
 
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
@@ -173,24 +177,34 @@ impl Shield {
         }
     }
 
-    /// Télécharge la liste distante si le cache est absent ou trop vieux.
-    pub async fn refresh(&self) {
+    /// Télécharge la liste distante si le cache est absent ou trop vieux. Vrai si la liste a changé.
+    pub async fn refresh(&self) -> bool {
         let fresh = std::fs::metadata(&self.cache_path)
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| SystemTime::now().duration_since(t).ok())
             .is_some_and(|age| age < REFRESH_AFTER);
         if fresh {
-            return;
+            return false;
         }
-        let Ok(response) = reqwest::get(REMOTE_LIST).await else { return };
-        let Ok(body) = response.text().await else { return };
+        let Ok(response) = reqwest::get(REMOTE_LIST).await else { return false };
+        let Ok(body) = response.text().await else { return false };
         let parsed: Vec<String> = parse_list(&body).collect();
         if parsed.len() < 100 {
-            return; // réponse suspecte, on garde l'existant
+            return false; // réponse suspecte, on garde l'existant
         }
         let _ = std::fs::write(&self.cache_path, &body);
         self.list.write().extend(parsed);
+        true
+    }
+
+    /// Tous les domaines bloqués (liste et domaines de l'utilisateur), pour le bloqueur du mobile.
+    pub fn domains(&self) -> Vec<String> {
+        let mut all: Vec<String> = self.list.read().iter().cloned().collect();
+        all.extend(self.user.read().iter().cloned());
+        all.sort();
+        all.dedup();
+        all
     }
 }
 
@@ -243,6 +257,18 @@ pub fn shield_info(shield: ShieldState) -> ShieldInfo {
     }
 }
 
+#[derive(Serialize)]
+pub struct ShieldDomains {
+    enabled: bool,
+    domains: Vec<String>,
+}
+
+/// Mobile : état et liste complète, transmis au plugin qui bloque dans les pages.
+#[tauri::command]
+pub fn shield_domains(shield: ShieldState) -> ShieldDomains {
+    ShieldDomains { enabled: shield.enabled.load(Ordering::Relaxed), domains: shield.domains() }
+}
+
 #[tauri::command]
 pub fn shield_set_enabled(shield: ShieldState, enabled: bool) {
     shield.enabled.store(enabled, Ordering::Relaxed);
@@ -263,6 +289,7 @@ pub fn shield_unblock_domain(shield: ShieldState, domain: String) {
     shield.persist();
 }
 
+#[cfg(desktop)]
 /// Un serveur qui ne répond pas couperait tous les onglets : on le vérifie avant de l'activer.
 pub async fn vpn_check(addr: &str) -> Result<(), String> {
     crate::proxy::probe_upstream(addr)
@@ -270,6 +297,7 @@ pub async fn vpn_check(addr: &str) -> Result<(), String> {
         .map_err(|_| "Ce serveur VPN ne répond pas. Essayez un autre pays.".to_string())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn vpn_set(shield: State<'_, std::sync::Arc<Shield>>, country: Option<String>) -> Result<(), String> {
     let upstream = match country.as_deref() {
@@ -312,6 +340,17 @@ mod tests {
     }
 
     #[test]
+    fn domains_merge_list_and_user_without_duplicates() {
+        let s = shield();
+        s.user.write().insert("tracker.example".into());
+        s.user.write().insert("doubleclick.net".into());
+        let all = s.domains();
+        assert!(all.contains(&"tracker.example".to_string()));
+        assert_eq!(all.iter().filter(|d| *d == "doubleclick.net").count(), 1);
+        assert!(all.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
     fn disabled_shield_blocks_nothing() {
         let s = shield();
         s.enabled.store(false, Ordering::Relaxed);
@@ -334,6 +373,7 @@ mod tests {
     }
 }
 
+#[cfg(desktop)]
 /// Mesure la latence réelle (connexion TCP) de chaque serveur VPN.
 #[tauri::command]
 pub async fn vpn_ping() -> Vec<(String, Option<u64>)> {

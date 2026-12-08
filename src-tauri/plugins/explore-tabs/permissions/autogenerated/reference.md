@@ -1,6 +1,6 @@
 ## Default Permission
 
-Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.
+Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.
 
 #### This default permission set includes the following:
 
@@ -18,6 +18,13 @@ Onglets mobiles : pages des sites, place de l'interface, barres système, évèn
 - `allow-back`
 - `allow-glass`
 - `allow-ready`
+- `allow-blocklist`
+- `allow-take-links`
+- `allow-open-outside`
+- `allow-default-browser-status`
+- `allow-default-browser-set`
+- `allow-open-download`
+- `allow-share`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -78,6 +85,32 @@ Enables the back command without any pre-configured scope.
 <td>
 
 Denies the back command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-blocklist`
+
+</td>
+<td>
+
+Enables the blocklist command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-blocklist`
+
+</td>
+<td>
+
+Denies the blocklist command without any pre-configured scope.
 
 </td>
 </tr>
@@ -156,6 +189,58 @@ Enables the close command without any pre-configured scope.
 <td>
 
 Denies the close command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-default-browser-set`
+
+</td>
+<td>
+
+Enables the default_browser_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-default-browser-set`
+
+</td>
+<td>
+
+Denies the default_browser_set command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-default-browser-status`
+
+</td>
+<td>
+
+Enables the default_browser_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-default-browser-status`
+
+</td>
+<td>
+
+Denies the default_browser_status command without any pre-configured scope.
 
 </td>
 </tr>
@@ -293,6 +378,58 @@ Denies the open command without any pre-configured scope.
 <tr>
 <td>
 
+`explore-tabs:allow-open-download`
+
+</td>
+<td>
+
+Enables the open_download command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-open-download`
+
+</td>
+<td>
+
+Denies the open_download command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-open-outside`
+
+</td>
+<td>
+
+Enables the open_outside command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-open-outside`
+
+</td>
+<td>
+
+Denies the open_outside command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `explore-tabs:allow-ready`
 
 </td>
@@ -397,6 +534,32 @@ Denies the set_ui command without any pre-configured scope.
 <tr>
 <td>
 
+`explore-tabs:allow-share`
+
+</td>
+<td>
+
+Enables the share command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-share`
+
+</td>
+<td>
+
+Denies the share command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `explore-tabs:allow-show`
 
 </td>
@@ -416,6 +579,32 @@ Enables the show command without any pre-configured scope.
 <td>
 
 Denies the show command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-take-links`
+
+</td>
+<td>
+
+Enables the take_links command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-take-links`
+
+</td>
+<td>
+
+Denies the take_links command without any pre-configured scope.
 
 </td>
 </tr>

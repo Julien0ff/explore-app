@@ -127,7 +127,8 @@ export default function DownloadsPage() {
                     )}
                   </button>
                   <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                    {d.state === 'completed' && d.path && (
+                    {/* Android : le fichier est dans Téléchargements, pas de dossier à montrer. */}
+                    {d.state === 'completed' && d.path && !d.path.startsWith('download:') && (
                       <button className="btn-icon" title={t('Afficher dans le dossier', 'Show in folder')} onClick={() => void native.reveal(d.path!)}>
                         <FolderOpen size={14} />
                       </button>

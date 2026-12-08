@@ -1,7 +1,7 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements."
+description = "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements."
 permissions = [
   "allow-open",
   "allow-navigate",
@@ -17,6 +17,13 @@ permissions = [
   "allow-back",
   "allow-glass",
   "allow-ready",
+  "allow-blocklist",
+  "allow-take-links",
+  "allow-open-outside",
+  "allow-default-browser-status",
+  "allow-default-browser-set",
+  "allow-open-download",
+  "allow-share",
   "allow-register-listener",
   "allow-remove-listener",
 ]

@@ -475,3 +475,8 @@ html.mobile .search-indent {
 html.mobile main.search-indent {
   padding-left: 16px;
 }
+
+/* Pas de survol au doigt : les boutons qui n'apparaissent qu'au survol (supprimer, réessayer…) restent visibles. */
+html.mobile .group-hover\:opacity-100 {
+  opacity: 1;
+}

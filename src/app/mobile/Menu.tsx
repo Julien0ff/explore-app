@@ -1,5 +1,20 @@
-import { ArrowClockwise, ArrowRight, BookmarkSimple, ClockCounterClockwise, Copy, EyeSlash, GearSix, Plus, Star } from '@phosphor-icons/react';
+import {
+  ArrowClockwise,
+  ArrowRight,
+  BookmarkSimple,
+  ClockCounterClockwise,
+  Copy,
+  DownloadSimple,
+  EyeSlash,
+  GearSix,
+  Plus,
+  ShareNetwork,
+  ShieldCheck,
+  Star,
+} from '@phosphor-icons/react';
 import { native } from '../native';
+import { useShield } from '../hooks/useShield';
+import { tabsMobile } from './bridge';
 import { useLibrary } from '../store/library';
 import { useT } from '../store/settings';
 import { useTabs, type Tab } from '../store/tabs';
@@ -18,6 +33,7 @@ export function Menu({ tab, onClose, onPage }: Props) {
   const t = useT();
   const web = !isInternal(tab.url);
   const bookmarked = useLibrary((s) => (web ? s.isBookmarked(tab.url) : undefined));
+  const shield = useShield();
   const run = (fn: () => void) => () => {
     fn();
     onClose();
@@ -60,6 +76,12 @@ export function Menu({ tab, onClose, onPage }: Props) {
       disabled: !web,
     },
     {
+      icon: <ShareNetwork size={20} />,
+      label: t('Partager', 'Share'),
+      onSelect: run(() => void tabsMobile.share(tab.url, tab.title)),
+      disabled: !web,
+    },
+    {
       icon: <Plus size={20} />,
       label: t('Nouvel onglet', 'New tab'),
       onSelect: run(() => useTabs.getState().open(NEW_TAB)),
@@ -78,6 +100,20 @@ export function Menu({ tab, onClose, onPage }: Props) {
       icon: <ClockCounterClockwise size={20} />,
       label: t('Historique', 'History'),
       onSelect: run(() => onPage('explore://history')),
+    },
+    {
+      icon: <DownloadSimple size={20} />,
+      label: t('Téléchargements', 'Downloads'),
+      onSelect: run(() => onPage('explore://downloads')),
+    },
+    {
+      icon: <ShieldCheck size={20} weight={shield.enabled ? 'fill' : 'regular'} />,
+      label: !shield.enabled
+        ? t('Bouclier coupé', 'Shield off')
+        : shield.blocked > 0
+          ? t(`${shield.blocked.toLocaleString('fr-FR')} pubs bloquées`, `${shield.blocked.toLocaleString('en-US')} ads blocked`)
+          : t('Bouclier actif', 'Shield on'),
+      onSelect: run(() => onPage('explore://settings?section=privacy')),
     },
     {
       icon: <GearSix size={20} />,

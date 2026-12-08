@@ -319,6 +319,18 @@
           "markdownDescription": "Denies the back command without any pre-configured scope."
         },
         {
+          "description": "Enables the blocklist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-blocklist",
+          "markdownDescription": "Enables the blocklist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the blocklist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-blocklist",
+          "markdownDescription": "Denies the blocklist command without any pre-configured scope."
+        },
+        {
           "description": "Enables the capture command without any pre-configured scope.",
           "type": "string",
           "const": "allow-capture",
@@ -353,6 +365,30 @@
           "type": "string",
           "const": "deny-close",
           "markdownDescription": "Denies the close command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the default_browser_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-default-browser-set",
+          "markdownDescription": "Enables the default_browser_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the default_browser_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-default-browser-set",
+          "markdownDescription": "Denies the default_browser_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the default_browser_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-default-browser-status",
+          "markdownDescription": "Enables the default_browser_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the default_browser_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-default-browser-status",
+          "markdownDescription": "Denies the default_browser_status command without any pre-configured scope."
         },
         {
           "description": "Enables the glass command without any pre-configured scope.",
@@ -415,6 +451,30 @@
           "markdownDescription": "Denies the open command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-download",
+          "markdownDescription": "Enables the open_download command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-download",
+          "markdownDescription": "Denies the open_download command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_outside command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-outside",
+          "markdownDescription": "Enables the open_outside command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_outside command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-outside",
+          "markdownDescription": "Denies the open_outside command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ready command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ready",
@@ -463,6 +523,18 @@
           "markdownDescription": "Denies the set_ui command without any pre-configured scope."
         },
         {
+          "description": "Enables the share command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-share",
+          "markdownDescription": "Enables the share command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the share command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-share",
+          "markdownDescription": "Denies the share command without any pre-configured scope."
+        },
+        {
           "description": "Enables the show command without any pre-configured scope.",
           "type": "string",
           "const": "allow-show",
@@ -473,6 +545,18 @@
           "type": "string",
           "const": "deny-show",
           "markdownDescription": "Denies the show command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the take_links command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-take-links",
+          "markdownDescription": "Enables the take_links command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the take_links command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-take-links",
+          "markdownDescription": "Denies the take_links command without any pre-configured scope."
         },
         {
           "description": "Enables the url command without any pre-configured scope.",
@@ -487,10 +571,10 @@
           "markdownDescription": "Denies the url command without any pre-configured scope."
         },
         {
-          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

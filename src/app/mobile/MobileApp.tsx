@@ -4,6 +4,8 @@ import { useUi } from '../store/ui';
 import { isInternal, NEW_TAB, splitForDisplay } from '../lib/url';
 import { InternalPage } from '../components/InternalPage';
 import { ConfirmDialog, Toast } from '../components/Overlays';
+import { AuthDialog } from '../components/AuthDialog';
+import { useAccountSync } from '../hooks/useAccount';
 import { createBar, type BarView } from './bar';
 import { tabsMobile } from './bridge';
 import { Island } from './Island';
@@ -15,15 +17,19 @@ import { Sheet } from './Sheet';
 import { TabGrid } from './TabGrid';
 import { openers } from './popups';
 import { captureThumb, useMobileTabs } from './useMobileTabs';
+import { useMobileServices } from './useMobileServices';
 
 /** Panneau plein écran ouvert au-dessus du site : adresse, vue des onglets ou menu. */
 type Panel = 'sheet' | 'grid' | 'menu';
 
 export function MobileApp() {
   useMobileTabs();
+  useMobileServices();
+  useAccountSync();
   const active = useTabs((s) => s.tabs.find((t) => t.id === s.activeId)!);
   const count = useSpaceTabs().filter((t) => t.isPrivate === active.isPrivate).length;
   const confirm = useUi((s) => s.confirm);
+  const dialog = useUi((s) => s.dialog);
   const pageLabel = usePageLabel();
   const [view, setView] = useState<BarView>({
     state: 'island',
@@ -44,7 +50,7 @@ export function MobileApp() {
     })
   );
   // Une boîte de dialogue (réglages, raccourcis) a besoin de tout l'écran, comme une page interne.
-  const page = isInternal(active.url) || confirm !== null;
+  const page = isInternal(active.url) || confirm !== null || dialog !== null;
 
   const openPanel = (p: Panel) => {
     panelRef.current = p;
@@ -72,6 +78,10 @@ export function MobileApp() {
   /** Retour que le site n'a pas pris (début de l'historique, page interne) ; `button` : celui de l'îlot. */
   const runBack = useCallback(
     (button: boolean) => {
+      // Une fenêtre ouverte (connexion, confirmation) se ferme d'abord.
+      const ui = useUi.getState();
+      if (ui.confirm) return ui.ask(null);
+      if (ui.dialog) return ui.openDialog(null);
       const store = useTabs.getState();
       const tab = store.tabs.find((t) => t.id === store.activeId);
       if (!tab) return;
@@ -143,7 +153,7 @@ export function MobileApp() {
       {view.state === 'pill' && view.visible && (
         <Pill host={host} count={count} isPrivate={active.isPrivate} width={view.pillWidth} onTap={() => bar.dispatch({ type: 'tapPill' })} onSwipe={swipe} />
       )}
-      {view.state === 'island' && view.visible && confirm === null && (
+      {view.state === 'island' && view.visible && confirm === null && dialog === null && (
         <Island
           url={active.url}
           count={count}
@@ -162,6 +172,7 @@ export function MobileApp() {
         />
       )}
       {view.page && <ConfirmDialog />}
+      {view.page && <AuthDialog />}
       {view.page && <Toast />}
     </>
   );

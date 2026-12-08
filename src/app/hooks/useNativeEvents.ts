@@ -8,8 +8,7 @@ import { useUpdate } from '../store/update';
 import { useUi } from '../store/ui';
 import { runShortcut } from '../lib/actions';
 import { comboFromEvent } from '../lib/keys';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth, cloudConfigured, completeAuth } from '../lib/cloud';
+import { finishSignIn, useAccountSync } from './useAccount';
 import { isInternal } from '../lib/url';
 
 /** Relie les évènements du backend Rust, le clavier et le compte aux stores. */
@@ -77,19 +76,8 @@ export function useNativeEvents() {
     }
 
     function openLink(url: string) {
-      if (url.startsWith('explore://auth')) void handleAuth(url);
+      if (url.startsWith('explore://auth')) void finishSignIn(url, t);
       else if (/^(https?|file):/.test(url)) tabs().open(url);
-    }
-
-    async function handleAuth(href: string) {
-      try {
-        if (await completeAuth(href)) {
-          useUi.getState().openDialog(null);
-          useUi.getState().notify(t('Connecté', 'Signed in'));
-        }
-      } catch (e) {
-        useUi.getState().notify(e instanceof Error ? e.message : String(e));
-      }
     }
 
     // Clavier : raccourcis quand le focus est dans l'interface.
@@ -115,15 +103,7 @@ export function useNativeEvents() {
     };
   }, [t]);
 
-  // Compte Explore (Firebase).
-  useEffect(() => {
-    if (!cloudConfigured) return;
-    return onAuthStateChanged(auth, (user) => {
-      const before = useLibrary.getState().account?.id;
-      useLibrary.getState().setAccount(user);
-      if (user && user.uid !== before) void useLibrary.getState().pull().catch(() => {});
-    });
-  }, []);
+  useAccountSync();
 
   // Présence Discord et VPN mémorisé.
   const presence = useSettings((s) => s.discordPresence);

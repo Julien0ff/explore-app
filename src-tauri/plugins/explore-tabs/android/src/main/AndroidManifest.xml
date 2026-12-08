@@ -1,3 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Trouver un autre navigateur pour la page de connexion (Google refuse les vues web intégrées). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Ajouté à l'activité de l'app (fusion des manifestes) : -->
+        <activity android:name="com.explore.browser.MainActivity" android:exported="true">
+            <!-- Explore navigateur : liens web ouverts depuis les autres apps. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+            <!-- Retour de connexion (explore.thefoxy.me/auth → explore://auth). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="explore" />
+            </intent-filter>
+            <!-- « Partager » → Explore : le lien (ou le texte, cherché) s'ouvre dans un onglet. -->
+            <intent-filter android:label="Explore">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

@@ -14,6 +14,13 @@ const COMMANDS: &[&str] = &[
     "back",
     "glass",
     "ready",
+    "blocklist",
+    "take_links",
+    "open_outside",
+    "default_browser_status",
+    "default_browser_set",
+    "open_download",
+    "share",
     "register_listener",
     "remove_listener",
 ];

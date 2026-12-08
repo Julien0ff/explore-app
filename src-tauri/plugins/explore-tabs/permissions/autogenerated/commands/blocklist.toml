@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-blocklist"
+description = "Enables the blocklist command without any pre-configured scope."
+commands.allow = ["blocklist"]
+
+[[permission]]
+identifier = "deny-blocklist"
+description = "Denies the blocklist command without any pre-configured scope."
+commands.deny = ["blocklist"]

@@ -3,8 +3,14 @@ package com.explore.tabs
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.DownloadManager
+import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BlendMode
 import android.graphics.Canvas
@@ -16,7 +22,9 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Message
+import android.provider.Settings
 import android.util.Base64
 import android.view.Gravity
 import android.view.View
@@ -26,11 +34,15 @@ import android.view.animation.PathInterpolator
 import androidx.annotation.RequiresApi
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
@@ -47,8 +59,11 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 
 @InvokeArg
 class OpenArgs {
@@ -81,6 +96,25 @@ class ActionArgs {
 class BackArgs {
   /** Bouton retour de l'îlot : sans page précédente, on n'avertit pas l'interface (elle décide elle-même). */
   var fromUi: Boolean = false
+}
+
+@InvokeArg
+class BlocklistArgs {
+  var enabled: Boolean = true
+  /** Domaines bloqués (avec leurs sous-domaines), la liste du bouclier côté Rust. */
+  var domains: Array<String> = arrayOf()
+}
+
+@InvokeArg
+class PathArgs {
+  /** download:<id> : un fichier du gestionnaire de téléchargements d'Android. */
+  lateinit var path: String
+}
+
+@InvokeArg
+class UrlArgs {
+  lateinit var url: String
+  var title: String? = null
 }
 
 @InvokeArg
@@ -123,6 +157,12 @@ private const val SPLASH_MAX_MS = 10000L
 private const val ISLAND_GAP = 8f
 /** Après un changement de hauteur du site, ses défilements (recalage du bas de page) ne comptent pas. */
 private const val RESIZE_QUIET_MS = 400L
+/** Le compteur de pubs bloquées est envoyé à l'interface au plus une fois par seconde. */
+private const val BLOCKED_TICK_MS = 1000L
+private const val DOWNLOAD_PREFIX = "download:"
+private const val ROLE_REQUEST = 4242
+/** Marque posée sur un intent déjà traité (pas de deuxième ouverture du même lien). */
+private const val HANDLED = "com.explore.tabs.handled"
 
 /** Un onglet : sa WebView, dans un cadre « tirer pour recharger ». */
 private class Site(val id: String, val view: WebView, val frame: SwipeRefreshLayout, val incognito: Boolean) {
@@ -176,6 +216,18 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   private var quietUntil = 0L
   /** Copie de l'écran de lancement d'Android, au-dessus de tout jusqu'à ce que l'interface soit prête. */
   private var cover: View? = null
+  private val blocker = Blocker()
+  private var blockedSent = 0L
+  /** Liens reçus avant que l'interface les demande (lancement par un lien ou un partage). */
+  private val links = mutableListOf<String>()
+  private var linksTaken = false
+  /** Téléchargements en cours : id du gestionnaire d'Android → onglet, adresse et nom du fichier. */
+  private val downloads = HashMap<Long, Triple<String, String, String>>()
+  private val downloadManager by lazy { activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+  private val fr get() = Locale.getDefault().language == "fr"
+  private val downloadDone = object : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = finishDownload(intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1))
+  }
 
   override fun load(webView: WebView) {
     ui = webView
@@ -240,6 +292,205 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
         goBack(fromUi = false)
       }
     })
+
+    receive(activity.intent)
+    ContextCompat.registerReceiver(activity, downloadDone, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED)
+    tickBlocked()
+  }
+
+  override fun onDestroy() {
+    runCatching { activity.unregisterReceiver(downloadDone) }
+  }
+
+  // ── Liens reçus d'autres apps (navigateur par défaut, partage, retour de connexion) ──────────
+
+  override fun onNewIntent(intent: Intent) {
+    activity.runOnUiThread { receive(intent) }
+  }
+
+  private fun receive(intent: Intent?) {
+    if (intent == null || intent.getBooleanExtra(HANDLED, false)) return
+    val link = IncomingLink.from(intent.action, intent.dataString, intent.getStringExtra(Intent.EXTRA_TEXT)) ?: return
+    intent.putExtra(HANDLED, true)
+    if (linksTaken) trigger("link", JSObject().put("url", link)) else links.add(link)
+  }
+
+  /** L'interface écoute : elle prend les liens reçus au lancement ; les suivants arrivent par l'évènement link. */
+  @Command
+  fun takeLinks(invoke: Invoke) {
+    activity.runOnUiThread {
+      linksTaken = true
+      val out = JSONArray(links)
+      links.clear()
+      invoke.resolve(JSObject().put("links", out))
+    }
+  }
+
+  /**
+   * Page de connexion (Google refuse les vues web intégrées) : dans un vrai navigateur, jamais Explore
+   * lui-même s'il est le navigateur par défaut. Chrome de préférence.
+   */
+  @Command
+  fun openOutside(invoke: Invoke) {
+    val args = invoke.parseArgs(UrlArgs::class.java)
+    val uri = Uri.parse(args.url)
+    if (uri.scheme != "https") return invoke.reject("https seulement")
+    activity.runOnUiThread {
+      val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+      val others = activity.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        .map { it.activityInfo.packageName }
+        .filter { it != activity.packageName }
+      intent.`package` = others.firstOrNull { it == "com.android.chrome" } ?: others.firstOrNull()
+      try {
+        activity.startActivity(intent)
+        invoke.resolve()
+      } catch (_: ActivityNotFoundException) {
+        invoke.reject(if (fr) "Aucun navigateur pour ouvrir la page de connexion" else "No browser to open the sign-in page")
+      }
+    }
+  }
+
+  @Command
+  fun share(invoke: Invoke) {
+    val args = invoke.parseArgs(UrlArgs::class.java)
+    activity.runOnUiThread {
+      val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, args.url)
+      args.title?.takeIf { it.isNotBlank() }?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
+      activity.startActivity(Intent.createChooser(send, null))
+      invoke.resolve()
+    }
+  }
+
+  // ── Navigateur par défaut ────────────────────────────────────────────────────────────────
+
+  private fun isDefaultBrowser(): Boolean {
+    if (Build.VERSION.SDK_INT >= 29) {
+      val roles = activity.getSystemService(RoleManager::class.java)
+      if (roles?.isRoleAvailable(RoleManager.ROLE_BROWSER) == true) return roles.isRoleHeld(RoleManager.ROLE_BROWSER)
+    }
+    val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+    return activity.packageManager.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == activity.packageName
+  }
+
+  @Command
+  fun defaultBrowserStatus(invoke: Invoke) {
+    invoke.resolve(JSObject().put("supported", true).put("isDefault", isDefaultBrowser()))
+  }
+
+  /** Demande du système (Android 10 et plus), sinon les réglages des applications par défaut. */
+  @Command
+  fun defaultBrowserSet(invoke: Invoke) {
+    activity.runOnUiThread {
+      val roles = if (Build.VERSION.SDK_INT >= 29) activity.getSystemService(RoleManager::class.java) else null
+      val request = roles?.takeIf { Build.VERSION.SDK_INT >= 29 && it.isRoleAvailable(RoleManager.ROLE_BROWSER) && !it.isRoleHeld(RoleManager.ROLE_BROWSER) }
+        ?.let { if (Build.VERSION.SDK_INT >= 29) it.createRequestRoleIntent(RoleManager.ROLE_BROWSER) else null }
+      try {
+        if (request != null) activity.startActivityForResult(request, ROLE_REQUEST)
+        else activity.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+      } catch (_: ActivityNotFoundException) {
+        activity.startActivity(Intent(Settings.ACTION_SETTINGS))
+      }
+      invoke.resolve()
+    }
+  }
+
+  // ── Bloqueur de pubs ─────────────────────────────────────────────────────────────────────
+
+  @Command
+  fun blocklist(invoke: Invoke) {
+    val args = invoke.parseArgs(BlocklistArgs::class.java)
+    blocker.update(args.enabled, args.domains.asList())
+    invoke.resolve(JSObject().put("blocked", blocker.blocked))
+  }
+
+  private fun tickBlocked() {
+    root.postDelayed({
+      val now = blocker.blocked
+      if (now != blockedSent) {
+        blockedSent = now
+        trigger("blocked", JSObject().put("count", now))
+      }
+      tickBlocked()
+    }, BLOCKED_TICK_MS)
+  }
+
+  // ── Téléchargements (gestionnaire d'Android, dossier Téléchargements) ────────────────────
+
+  private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
+
+  private fun downloadEvent(tab: String, url: String, name: String, state: String, id: Long?, size: Long) =
+    trigger(
+      "download",
+      JSObject().put("tab", tab).put("url", url).put("filename", name).put("state", state)
+        .put("path", id?.let { "$DOWNLOAD_PREFIX$it" } ?: JSONObject.NULL)
+        .put("size", if (size > 0) size else JSONObject.NULL),
+    )
+
+  private fun download(site: Site, url: String, userAgent: String?, disposition: String?, mime: String?, length: Long) {
+    val name = URLUtil.guessFileName(url, disposition, mime)
+    if (!url.startsWith("https://") && !url.startsWith("http://")) {
+      toast(if (fr) "Ce type de téléchargement n’est pas encore pris en charge" else "This kind of download isn't supported yet")
+      return
+    }
+    val cookies = if (site.incognito && privateProfiles) {
+      runCatching { ProfileStore.getInstance().getProfile(PRIVATE_PROFILE)?.cookieManager }.getOrNull()
+    } else {
+      CookieManager.getInstance()
+    }
+    val id = runCatching {
+      val request = DownloadManager.Request(Uri.parse(url))
+        .setMimeType(mime)
+        .setTitle(name)
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+      userAgent?.let { request.addRequestHeader("User-Agent", it) }
+      cookies?.getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
+      // Avant Android 10, le dossier public demande une autorisation : dossier de l'app à la place.
+      if (Build.VERSION.SDK_INT >= 29) request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+      else request.setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, name)
+      downloadManager.enqueue(request)
+    }.getOrElse {
+      toast(if (fr) "Téléchargement impossible : $name" else "Download failed: $name")
+      downloadEvent(site.id, url, name, "failed", null, length)
+      return
+    }
+    downloads[id] = Triple(site.id, url, name)
+    toast(if (fr) "Téléchargement : $name" else "Downloading: $name")
+    downloadEvent(site.id, url, name, "progressing", id, length)
+  }
+
+  private fun finishDownload(id: Long) {
+    val (tab, url, name) = downloads.remove(id) ?: return
+    var ok = false
+    var size = -1L
+    runCatching {
+      downloadManager.query(DownloadManager.Query().setFilterById(id)).use { c ->
+        if (c.moveToFirst()) {
+          ok = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
+          size = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+        }
+      }
+    }
+    downloadEvent(tab, url, name, if (ok) "completed" else "failed", id, size)
+  }
+
+  /** Ouvre un fichier téléchargé avec l'app qui sait le lire. */
+  @Command
+  fun openDownload(invoke: Invoke) {
+    val args = invoke.parseArgs(PathArgs::class.java)
+    activity.runOnUiThread {
+      val id = args.path.removePrefix(DOWNLOAD_PREFIX).toLongOrNull()
+      val uri = id?.let { runCatching { downloadManager.getUriForDownloadedFile(it) }.getOrNull() }
+      if (id == null || uri == null) return@runOnUiThread invoke.reject("introuvable")
+      val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, downloadManager.getMimeTypeForDownloadedFile(id))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      try {
+        activity.startActivity(intent)
+        invoke.resolve()
+      } catch (_: ActivityNotFoundException) {
+        invoke.reject(if (fr) "Aucune application pour ouvrir ce fichier" else "No app can open this file")
+      }
+    }
   }
 
   /**
@@ -706,6 +957,15 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean =
         openExternally(v, request)
 
+      // Bloqueur : les requêtes vers les domaines de pub et de pistage reçoivent une réponse vide.
+      // Jamais la page elle-même (lien suivi ou adresse tapée).
+      override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? =
+        if (!request.isForMainFrame && blocker.shouldBlock(request.url.host)) {
+          WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+        } else {
+          null
+        }
+
       override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
         trigger("loading", JSObject().put("id", id).put("url", url))
       }
@@ -771,6 +1031,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
     frame.visibility = if (id == active) View.VISIBLE else View.GONE
     sites.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    return Site(id, view, frame, incognito)
+    val site = Site(id, view, frame, incognito)
+    view.setDownloadListener { url, userAgent, disposition, mime, length -> download(site, url, userAgent, disposition, mime, length) }
+    return site
   }
 }

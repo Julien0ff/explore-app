@@ -9,7 +9,11 @@ export const useShield = create<ShieldStore>()((set, get) => ({
   blocked: 0,
   list_size: 0,
   user_domains: [],
-  refresh: async () => set(await native.shield.info()),
+  // Le compteur ne fait que monter ; sur mobile il vient du plugin (évènement blocked), pas de Rust.
+  refresh: async () => {
+    const info = await native.shield.info();
+    set({ ...info, blocked: Math.max(info.blocked, get().blocked) });
+  },
   setEnabled: async (enabled) => {
     set({ enabled });
     await native.shield.setEnabled(enabled);

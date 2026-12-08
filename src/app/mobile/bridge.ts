@@ -28,6 +28,12 @@ export type TabEvents = {
   /** Le site a demandé à fermer sa fenêtre (window.close). */
   closed: { id: string };
   insets: Insets;
+  /** Requêtes bloquées par le bloqueur de pubs depuis le lancement. */
+  blocked: { count: number };
+  /** Lien reçu d'une autre app (lien web, partage, retour de connexion) pendant que l'app tourne. */
+  link: { url: string };
+  /** Téléchargement commencé, fini ou raté ; `path` : download:<id> (gestionnaire d'Android). */
+  download: { tab: string; url: string; filename: string; state: 'progressing' | 'completed' | 'failed'; path: string | null; size: number | null };
 };
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -74,6 +80,18 @@ export const tabsMobile = {
   glass: (zone: UiLayout) => call<void>(plugin('glass'), zone),
   /** L'interface est affichée : l'écran de lancement d'Android peut s'effacer. */
   ready: () => call<void>(plugin('ready'), {}),
+  /** Domaines du bouclier (mêmes que sur PC) : le plugin bloque les requêtes des pages vers eux. */
+  blocklist: (enabled: boolean, domains: string[]) => call<{ blocked: number } | undefined>(plugin('blocklist'), { enabled, domains }).then((r) => r?.blocked ?? 0),
+  /** Liens reçus au lancement ; les suivants arrivent par l'évènement link. */
+  takeLinks: () => call<{ links: string[] } | undefined>(plugin('take_links'), {}).then((r) => r?.links ?? []),
+  /** Ouvre une page https dans un autre navigateur (connexion Google : refusée dans une vue web). */
+  openOutside: (url: string) => call<void>(plugin('open_outside'), { url }),
+  openDownload: (path: string) => call<void>(plugin('open_download'), { path }),
+  /** Feuille de partage d'Android pour cette page. */
+  share: (url: string, title: string) => call<void>(plugin('share'), { url, title }),
+  defaultBrowserStatus: () =>
+    call<{ supported: boolean; isDefault: boolean } | undefined>(plugin('default_browser_status'), {}).then((r) => r ?? { supported: false, isDefault: false }),
+  defaultBrowserSet: () => call<void>(plugin('default_browser_set'), {}),
   /** Passe l'app en arrière-plan (retour Android sans rien à fermer). */
   minimize: () => call<void>(plugin('minimize'), {}),
   async on<K extends keyof TabEvents>(event: K, cb: (payload: TabEvents[K]) => void): Promise<() => void> {
