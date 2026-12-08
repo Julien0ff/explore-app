@@ -18,6 +18,7 @@ mod vault;
 #[cfg(desktop)]
 mod vpn;
 // Communs au bureau et au mobile.
+mod inbox;
 mod shield;
 mod search;
 mod services;
@@ -47,10 +48,8 @@ async fn import_bookmarks_file(app: tauri::AppHandle) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
-#[cfg(desktop)]
-static LINKS: std::sync::LazyLock<default_browser::LinkInbox> = std::sync::LazyLock::new(Default::default);
+static LINKS: std::sync::LazyLock<inbox::LinkInbox> = std::sync::LazyLock::new(Default::default);
 
-#[cfg(desktop)]
 /// Liens explore:// reçus avant que l'interface écoute (lancement par un lien).
 #[tauri::command]
 fn take_deep_links() -> Vec<String> {
@@ -109,9 +108,22 @@ fn run_mobile() {
             search::search_answer,
             services::weather,
             services::feedback_send,
+            take_deep_links,
         ])
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement d'Explore");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement d'Explore")
+        .run(|_app, _event| {
+            // iPhone : liens explore:// (retour de connexion, explore://open?url=…). Sur Android,
+            // le plugin les reçoit lui-même (intents), il ne faut pas les ouvrir deux fois.
+            #[cfg(target_os = "ios")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                for url in urls {
+                    if let Some(url) = LINKS.receive(url.to_string()) {
+                        let _ = _app.emit("deep-link", url);
+                    }
+                }
+            }
+        });
 }
 
 #[cfg(desktop)]

@@ -10,7 +10,12 @@ export type Incoming =
 export function incoming(raw: string): Incoming | null {
   const text = raw.trim();
   if (!text) return null;
-  if (/^explore:/i.test(text)) return /^explore:\/\/auth\b/i.test(text) ? { kind: 'auth', href: text } : null;
+  if (/^explore:\/\/auth\b/i.test(text)) return { kind: 'auth', href: text };
+  if (/^explore:\/\/open\b/i.test(text)) {
+    const target = new URLSearchParams(text.slice(text.indexOf('?') + 1 || text.length)).get('url') ?? '';
+    return /^https?:\/\//i.test(target) ? { kind: 'open', url: target } : null;
+  }
+  if (/^explore:/i.test(text)) return null;
   if (/^https?:\/\//i.test(text)) return { kind: 'open', url: text };
   if (/^[a-z][a-z0-9+.-]*:/i.test(text) && !/\s/.test(text) && !/^[^:]+:\d+(\/|$)/.test(text)) return { kind: 'search', text };
   return { kind: 'go', text };

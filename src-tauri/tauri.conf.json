@@ -69,7 +69,10 @@
     },
     "publisher": "Explore",
     "copyright": "© Explore — GPL-3.0",
-    "longDescription": "Navigateur web léger : onglets verticaux, bloqueur de publicités intégré, VPN et mots de passe chiffrés."
+    "longDescription": "Navigateur web léger : onglets verticaux, bloqueur de publicités intégré, VPN et mots de passe chiffrés.",
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
   },
   "plugins": {
     "deep-link": {

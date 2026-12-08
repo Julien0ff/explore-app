@@ -1,4 +1,4 @@
-/// Commandes du plugin Kotlin (Android), appelées depuis l'interface par `invoke('plugin:explore-tabs|…')`.
+/// Commandes du plugin Kotlin (Android) et Swift (iPhone), appelées depuis l'interface par `invoke('plugin:explore-tabs|…')`.
 const COMMANDS: &[&str] = &[
     "open",
     "navigate",
@@ -26,5 +26,5 @@ const COMMANDS: &[&str] = &[
 ];
 
 fn main() {
-    tauri_plugin::Builder::new(COMMANDS).android_path("android").build();
+    tauri_plugin::Builder::new(COMMANDS).android_path("android").ios_path("ios").build();
 }

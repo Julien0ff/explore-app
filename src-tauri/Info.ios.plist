@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists/PropertyList-1.0.dtd">
+<!-- Ajouté par Tauri à l'Info.plist de l'app iPhone. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleDisplayName</key>
+  <string>Explore</string>
+  <!-- Retour de connexion (explore.thefoxy.me/auth → explore://auth) et explore://open?url=… -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>com.explore.browser</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>explore</string>
+      </array>
+    </dict>
+  </array>
+  <!-- Téléchargements : dossier de l'app, visible dans Fichiers › Sur mon iPhone › Explore. -->
+  <key>UIFileSharingEnabled</key>
+  <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
+  <!-- Les sites en http:// s'affichent comme dans Safari. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+  </dict>
+</dict>
+</plist>

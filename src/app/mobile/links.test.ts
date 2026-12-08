@@ -17,6 +17,11 @@ describe('incoming', () => {
     expect(incoming('file:///data/data/x')).toEqual({ kind: 'search', text: 'file:///data/data/x' });
     expect(incoming('javascript:alert(1)')).toEqual({ kind: 'search', text: 'javascript:alert(1)' });
   });
+  it('ouvre explore://open?url=… (lien d’une autre app sur iPhone), adresses web seulement', () => {
+    expect(incoming('explore://open?url=https%3A%2F%2Fa.fr%2Fx%3Fq%3D1')).toEqual({ kind: 'open', url: 'https://a.fr/x?q=1' });
+    expect(incoming('explore://open?url=javascript%3Aalert(1)')).toBeNull();
+    expect(incoming('explore://open')).toBeNull();
+  });
   it('ignore les autres liens explore:// et le vide', () => {
     expect(incoming('explore://settings')).toBeNull();
     expect(incoming('   ')).toBeNull();

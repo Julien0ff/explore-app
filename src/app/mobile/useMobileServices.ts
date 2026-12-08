@@ -48,6 +48,8 @@ export function useMobileServices() {
     const offShield = useShield.subscribe((s, prev) => {
       if (s.enabled !== prev.enabled || s.user_domains !== prev.user_domains) push();
     });
+    // iPhone : liens explore:// reçus par le système pendant que l'app tourne.
+    const offDeep = on('deep-link', openIncoming);
     const offList = on('shield:list', () => {
       push();
       void useShield.getState().refresh();
@@ -72,8 +74,9 @@ export function useMobileServices() {
     ]).then((fns) => {
       if (!alive) return fns.forEach((off) => off());
       offs = fns;
-      // Écoute en place : on prend les liens reçus au lancement.
+      // Écoute en place : on prend les liens reçus au lancement (Android : plugin ; iPhone : Rust).
       void tabsMobile.takeLinks().then((links) => links.forEach(openIncoming));
+      void native.pendingLinks().then((links) => links.forEach(openIncoming));
     });
 
     return () => {
@@ -81,6 +84,7 @@ export function useMobileServices() {
       offs.forEach((off) => off());
       offShield();
       offList();
+      offDeep();
     };
   }, []);
 }

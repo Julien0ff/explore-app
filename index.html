@@ -13,7 +13,7 @@
         if (light && ['abysse', 'graphite', 'foret', 'charbon'].indexOf(s.themeId) < 0) document.documentElement.dataset.mode = 'light';
       } catch (e) {}
       // Téléphone : l'écran de lancement est natif (celui d'Android, prolongé par le plugin explore-tabs).
-      if (/Android|iPhone|iPad/.test(navigator.userAgent)) document.documentElement.classList.add('m-boot');
+      if (/Android|iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('m-boot');
     </script>
     <style>
       /* Écran de lancement : affiché avant que l'interface soit chargée. */

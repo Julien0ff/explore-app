@@ -1,0 +1,103 @@
+# Explore pour iPhone :
+#   - à chaque essai (workflow_dispatch) et à chaque release : build simulateur, lancement, captures d'écran
+#     (artefact « ios-captures ») pour vérifier que l'app démarre et ouvre un site ;
+#   - .ipa non signé (à installer avec AltStore ou Sideloadly, qui le signent avec le compte Apple de
+#     l'utilisateur) : attaché à la release, ou en artefact du run.
+# Le projet Xcode (src-tauri/gen/apple) est généré ici, jamais commité.
+name: iOS release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: macos-15
+    env:
+      RELEASE: ${{ github.event_name == 'release' }}
+      TAG: ${{ github.event.release.tag_name }}
+      APP_ID: com.explore.browser
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - run: npm ci
+
+      - name: Generate the Xcode project
+        run: |
+          npx tauri ios init --ci
+          scripts/ios-setup.sh
+
+      # Simulateur : l'app doit démarrer, afficher l'accueil, ouvrir un site et un lien explore://.
+      - name: Build for the simulator
+        run: npx tauri ios build --debug --target aarch64-sim --no-sign --ci
+
+      - name: Run in the simulator
+        run: |
+          set -x
+          mkdir -p captures
+          app=$(find src-tauri/gen/apple/build -name 'Explore.app' -path '*sim*' -maxdepth 4 | head -1)
+          [ -n "$app" ] || app=$(find src-tauri/gen/apple/build -name '*.app' -maxdepth 4 | head -1)
+          echo "app: $app"
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" "$APP_ID"
+          sleep 25
+          xcrun simctl io "$device" screenshot captures/1-accueil.png
+          xcrun simctl openurl "$device" "explore://open?url=https%3A%2F%2Fwww.wikipedia.org"
+          sleep 20
+          xcrun simctl io "$device" screenshot captures/2-site.png
+          # Toujours en vie ?
+          xcrun simctl spawn "$device" launchctl list | grep -i "$APP_ID" || { echo "::error::l'app s'est arrêtée"; exit 1; }
+          xcrun simctl spawn "$device" log show --last 3m --style compact --predicate 'process == "Explore"' 2>/dev/null | tail -200 > captures/log.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-captures
+          path: captures/
+          if-no-files-found: ignore
+
+      # Appareil : .ipa non signé (AltStore / Sideloadly le signent à l'installation).
+      - name: Build the iPhone app
+        run: |
+          npx tauri ios build --target aarch64 --no-sign --ci
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)
+          version=$(node -p "require('./package.json').version")
+          mkdir -p out
+          cp "$ipa" "out/Explore_${version}_iphone.ipa"
+          ls -la out
+
+      - name: Attach to the release
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" out/*.ipa --clobber
+
+      - uses: actions/upload-artifact@v4
+        if: env.RELEASE != 'true'
+        with:
+          name: explore-iphone
+          path: out/*.ipa

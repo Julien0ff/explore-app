@@ -5,7 +5,11 @@ import type { UiLayout } from './bar';
 
 export type { UiLayout } from './bar';
 
-export const isMobileTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && /Android|iPhone|iPad/.test(navigator.userAgent);
+/** Téléphone ou tablette ; l'iPad se présente comme un Mac, mais tactile. */
+export const isTouchDevice = () =>
+  /Android|iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+export const isMobileTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && isTouchDevice();
 
 export type Insets = {
   top: number;
