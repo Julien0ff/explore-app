@@ -6,6 +6,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { isMobileTauri, nativeTabsMobile, tabsMobile } from './mobile/bridge';
 
+export type WebResult = { title: string; url: string; snippet: string };
+
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 function call<T>(cmd: string, args?: Record<string, unknown>, fallback?: T): Promise<T> {
@@ -63,7 +65,8 @@ export const native = {
     ping: () => call<[string, number | null][]>('vpn_ping', undefined, []),
   },
   search: {
-    web: (query: string, region: string) => call<string | null>('search_web', { query, region }, null),
+    /** Recherche web d'Explore (plusieurs index, fusionnés et classés) ; null si aucun n'a répondu. */
+    web: (query: string, region: string) => call<WebResult[] | null>('search_web', { query, region }, null),
     vertical: <T>(query: string, kind: 'images' | 'videos' | 'news', region: string) => call<T[]>('search_vertical', { query, kind, region }, []),
     answer: (query: string, lang: string) => call<Answer | null>('search_answer', { query, lang }, null),
     suggest: (query: string) => call<string[]>('search_suggest', { query }, []),

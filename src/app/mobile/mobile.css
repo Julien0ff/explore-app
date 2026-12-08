@@ -160,17 +160,38 @@ html.mobile #root {
   }
 }
 
-/* Page interne (accueil, réglages…) : peinte par l'interface sous la barre d'état ; l'îlot flotte en bas. */
+/* Page interne (accueil, réglages…) : peinte par l'interface jusque sous la barre d'état (pas de bande
+   qui coupe la page) ; le contenu commence sous la barre et défile dessous, flouté. L'îlot flotte en bas. */
 .m-page {
   position: fixed;
-  top: var(--sa-top, 0px);
+  top: 0;
   left: var(--sa-left, 0px);
   right: var(--sa-right, 0px);
   bottom: 0;
   background: var(--base);
 }
-.m-page > div {
+.m-page > .page-in {
+  padding-top: var(--sa-top, 0px);
   padding-bottom: calc(52px + 6px + 16px + var(--sa-bottom, 0px));
+}
+/* En-têtes collants (recherche) : sous la barre d'état, pas derrière. */
+.m-page .sticky.top-0 {
+  top: var(--sa-top, 0px);
+}
+/* Haut d'une page interne : ce qui défile sous la barre d'état est flouté, en fondu (pas de bord net). */
+.m-page-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--sa-top, 0px) + 18px);
+  pointer-events: none;
+  z-index: 20;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--base) 55%, transparent), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
 }
 
 /* Bas d'une page interne : flou progressif sous l'îlot (même effet que sur les sites). */

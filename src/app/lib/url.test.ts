@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { hostOf, internalPage, resolveInput, splitForDisplay } from './url';
 import { normalizeCombo, prettyCombo } from './keys';
 import { parseBookmarksHtml } from './bookmarks';
-import { parseDuckDuckGo } from './ddg';
 
 describe('resolveInput', () => {
   it('keeps full URLs and internal pages', () => {
@@ -62,10 +61,5 @@ describe('imports', () => {
     expect(items.find((b) => b.title === 'GitHub')?.parentId).toBe(folder.id);
     expect(items.find((b) => b.title === 'Wiki')?.parentId).toBeNull();
     expect(items.some((b) => b.title === 'Bad')).toBe(false);
-  });
-  it('extracts DuckDuckGo results and unwraps redirects', () => {
-    const html = `<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Frust-lang.org%2F&rut=x">Rust</a><a class="result__snippet">Langage</a></div>
-      <div class="result result--ad"><a class="result__a" href="https://ads.example">Pub</a></div>`;
-    expect(parseDuckDuckGo(html)).toEqual([{ title: 'Rust', url: 'https://rust-lang.org/', snippet: 'Langage' }]);
   });
 });

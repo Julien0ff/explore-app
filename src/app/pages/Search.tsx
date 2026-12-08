@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, MagnifyingGlass } from '@phosphor-icons/react';
-import { native, type Answer } from '../native';
+import { native, type Answer, type WebResult } from '../native';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { splitForDisplay } from '../lib/url';
 import { Favicon } from '../components/Favicon';
 import { Compass, Graticule, Wordmark } from '../components/Compass';
-import { parseDuckDuckGo, type WebResult } from '../lib/ddg';
 
 type Vertical = 'web' | 'images' | 'videos' | 'news';
 type ImageResult = {
@@ -109,8 +108,8 @@ function SearchHome({ onSubmit }: { onSubmit: (q: string) => void }) {
         <SearchField initial="" onSubmit={onSubmit} large />
         <p className="mt-4 max-w-[52ch] text-muted">
           {t(
-            'Résultats web de DuckDuckGo, affichés sans publicité ni pistage. Vos recherches restent dans l’historique d’Explore, sur cet ordinateur.',
-            'Web results from DuckDuckGo, shown without ads or tracking. Your searches stay in Explore’s history, on this computer.'
+            'Explore interroge plusieurs index du web et classe lui-même les résultats, sans publicité ni pistage. Vos recherches restent dans l’historique d’Explore, sur cet appareil.',
+            'Explore queries several web indexes and ranks the results itself, without ads or tracking. Your searches stay in Explore’s history, on this device.'
           )}
         </p>
       </div>
@@ -171,10 +170,7 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
     if (!query) return;
     let cancelled = false;
     const run = async () => {
-      if (kind === 'web') {
-        const html = await native.search.web(query, region);
-        return html === null ? null : parseDuckDuckGo(html);
-      }
+      if (kind === 'web') return native.search.web(query, region);
       return native.search.vertical<unknown>(query, kind, region);
     };
     run().then((data) => !cancelled && setState({ key, data: data ?? [], error: data === null }));
@@ -241,19 +237,16 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
         {loading && <Skeleton />}
         {!loading && state.error && (
           <div className="max-w-[60ch]">
-            <p className="text-fg">{t('DuckDuckGo n’a pas renvoyé de résultats.', 'DuckDuckGo returned no results.')}</p>
+            <p className="text-fg">{t('La recherche n’a pas abouti.', 'The search didn’t go through.')}</p>
             <p className="mt-1 text-muted">
               {t(
-                'La connexion a échoué ou DuckDuckGo demande une vérification anti-robot. Réessayez dans un instant, ou ouvrez cette recherche sur son site.',
-                'The connection failed or DuckDuckGo is asking for a bot check. Try again in a moment, or open this search on its website.'
+                'Aucun index n’a répondu : la connexion a peut-être échoué, ou trop de recherches ont été faites d’affilée. Réessayez dans un instant.',
+                'No index answered: the connection may have failed, or too many searches were made in a row. Try again in a moment.'
               )}
             </p>
             <div className="mt-4 flex gap-2">
               <button className="btn" onClick={() => setAttempt((a) => a + 1)}>
                 {t('Réessayer', 'Try again')}
-              </button>
-              <button className="btn" onClick={() => visit(`https://duckduckgo.com/?q=${encodeURIComponent(query)}`)}>
-                {t('Ouvrir sur duckduckgo.com', 'Open on duckduckgo.com')}
               </button>
             </div>
           </div>
@@ -366,7 +359,7 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
 
         {!loading && !state.error && !!data?.length && (
           <p className="mt-12 text-faint">
-            {kind === 'images' ? t('Images fournies par Bing.', 'Images provided by Bing.') : t('Résultats fournis par DuckDuckGo.', 'Results provided by DuckDuckGo.')}
+            {t('Résultats réunis et classés par Explore, sans publicité ni pistage.', 'Results gathered and ranked by Explore, without ads or tracking.')}
           </p>
         )}
       </main>

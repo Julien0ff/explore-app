@@ -180,8 +180,8 @@ function OnboardingFlow() {
     {
       title: t('Recherche et protection', 'Search and protection'),
       body: t(
-        'Explore Recherche interroge DuckDuckGo sans pistage et sans publicité. Le bouclier bloque les domaines publicitaires dans tous les onglets.',
-        'Explore Search queries DuckDuckGo without tracking or ads. The shield blocks ad domains in every tab.'
+        'Explore Recherche réunit plusieurs index du web et classe les résultats lui-même, sans pistage ni publicité. Le bouclier bloque les domaines publicitaires dans tous les onglets.',
+        'Explore Search gathers several web indexes and ranks the results itself, without tracking or ads. The shield blocks ad domains in every tab.'
       ),
       content: (
         <div className="flex max-w-lg flex-col gap-6">

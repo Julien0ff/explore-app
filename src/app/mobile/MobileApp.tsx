@@ -141,7 +141,8 @@ export function MobileApp() {
       {view.page && (
         <div className="m-page">
           <InternalPage tab={active} />
-          {/* Le bas de la page se floute sous l'îlot. */}
+          {/* Le haut de la page se floute sous la barre d'état, le bas sous l'îlot. */}
+          <div className="m-page-top" aria-hidden />
           <div className="m-page-glass" aria-hidden />
         </div>
       )}

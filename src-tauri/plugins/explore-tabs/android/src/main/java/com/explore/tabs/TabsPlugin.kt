@@ -274,10 +274,13 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       insetLeft = bars.left
       insetRight = bars.right
       insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-      (sites.layoutParams as FrameLayout.LayoutParams).topMargin = insetTop
+      (sites.layoutParams as FrameLayout.LayoutParams).topMargin = sitesTop
       sites.requestLayout()
       applyLayout()
-      if (changed) trigger("insets", insetsJson())
+      if (changed) {
+        trigger("insets", insetsJson())
+        glassTarget?.let { setGlass(it, animate = false) }
+      }
       insets
     }
     root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
@@ -594,6 +597,15 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /**
+   * Android 12+ : les sites passent sous la barre d'état, floutés dessous (comme sous l'îlot).
+   * Avant, pas de flou possible : ils commencent sous la barre, sur sa couleur.
+   */
+  private val underStatusBar get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+  /** Haut du calque des sites dans la vue racine. */
+  private val sitesTop get() = if (underStatusBar) 0 else insetTop
+
   /** La page affichée a une barre fixée en bas (voir BOTTOM_BAR_JS). */
   private val activeBottomBar get() = active?.let { tabs[it] }?.bottomBar == true
 
@@ -644,7 +656,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       }
       else -> null
     }
-    return zone?.apply { offset(0f, -insetTop.toFloat()) }
+    return zone?.apply { offset(0f, -sitesTop.toFloat()) }
   }
 
   /** Floute les sites sous l'interface ; d'une zone à l'autre, le flou glisse (îlot ↔ pastille ↔ panneau). */
@@ -659,7 +671,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     val from = glassZone
     if (to == null) {
       glassZone = null
-      sites.setRenderEffect(null)
+      paintGlass(null)
       return
     }
     if (from == null || !animate) {
@@ -696,19 +708,30 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
    */
   private fun settleGlass(target: UiLayout, zone: RectF) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    if (target.mode == "overlay" && target.anchor != "bottom-right" && activeBottomBar) sites.setRenderEffect(null) else paintGlass(zone)
+    if (target.mode == "overlay" && target.anchor != "bottom-right" && activeBottomBar) paintGlass(null) else paintGlass(zone)
   }
 
-  /** Le calque des sites, flouté dans la zone (bords fondus), net ailleurs. */
+  /** Le calque des sites, flouté dans la zone (bords fondus) et sous la barre d'état, net ailleurs. */
   @RequiresApi(Build.VERSION_CODES.S)
-  private fun paintGlass(zone: RectF) {
+  private fun paintGlass(zone: RectF?) {
     val f = BLUR_FEATHER * density
+    // Sous la barre d'état : flou plein, puis fondu sur la hauteur du dégradé.
+    val bar = insetTop.toFloat()
+    val top = if (bar > 0f) LinearGradient(0f, 0f, 0f, bar + f, intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT), floatArrayOf(0f, bar / (bar + f), 1f), Shader.TileMode.CLAMP) else null
+    if (zone == null && top == null) {
+      sites.setRenderEffect(null)
+      return
+    }
     val ramp = { from: Float, to: Float, horizontal: Boolean ->
       val edge = (f / (to - from + 2 * f)).coerceIn(0f, 0.5f)
       val (x0, y0, x1, y1) = if (horizontal) listOf(from - f, 0f, to + f, 0f) else listOf(0f, from - f, 0f, to + f)
       LinearGradient(x0, y0, x1, y1, intArrayOf(Color.TRANSPARENT, Color.BLACK, Color.BLACK, Color.TRANSPARENT), floatArrayOf(0f, edge, 1f - edge, 1f), Shader.TileMode.CLAMP)
     }
-    val mask = ComposeShader(ramp(zone.top, zone.bottom, false), ramp(zone.left, zone.right, true), BlendMode.DST_IN)
+    val area = zone?.let { ComposeShader(ramp(it.top, it.bottom, false), ramp(it.left, it.right, true), BlendMode.DST_IN) }
+    val mask: Shader = when {
+      area != null && top != null -> ComposeShader(top, area, BlendMode.SRC_OVER)
+      else -> area ?: top!!
+    }
     val radius = BLUR_RADIUS * density
     val blurred = RenderEffect.createBlendModeEffect(
       RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP),
@@ -730,8 +753,9 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   /** Fond sous la barre d'état et couleur de ses icônes. */
   private fun applyChrome(color: Int, light: Boolean) {
     root.setBackgroundColor(color)
+    // Barre d'état transparente : l'interface (pages internes) et les sites (Android 12+) passent dessous.
     @Suppress("DEPRECATION")
-    activity.window.statusBarColor = color
+    activity.window.statusBarColor = if (underStatusBar) Color.TRANSPARENT else color
     WindowInsetsControllerCompat(activity.window, activity.window.decorView).isAppearanceLightStatusBars = light
   }
 
