@@ -60,7 +60,10 @@ export function applyTheme(s: Settings = useSettings.getState()) {
   const mode = resolveMode(s);
   root.dataset.mode = mode;
   root.lang = s.language;
+  // On repart de zéro, sauf les marges des barres système et du clavier (mobile), posées à part.
+  const kept = ['--sa-top', '--sa-bottom', '--sa-left', '--sa-right', '--kb'].map((k) => [k, root.style.getPropertyValue(k)] as const);
   root.style.cssText = '';
+  for (const [k, v] of kept) if (v) root.style.setProperty(k, v);
   const theme = THEMES.find((t) => t.id === s.themeId);
   for (const [k, v] of Object.entries(theme?.vars ?? {})) root.style.setProperty(`--${k}`, v);
   root.style.setProperty('--accent', ACCENTS[s.accent][mode]);
