@@ -150,6 +150,22 @@
   <div class="phone" style="left:1470px;top:200px;--w:330px"><img src="captures/menu.png" alt="" /></div>
 </section>
 
+<!-- 5 · Annonce de la 2.3 (Discord, réseaux) 1600×900 -->
+<section class="board" id="p5" style="width:1600px;height:900px">
+  <svg class="grat" viewBox="0 0 1600 900" preserveAspectRatio="none">
+    <ellipse cx="1130" cy="980" rx="980" ry="780"/><ellipse cx="1130" cy="980" rx="620" ry="780"/>
+    <ellipse cx="1130" cy="980" rx="260" ry="780"/><ellipse cx="1130" cy="980" rx="1240" ry="360"/>
+  </svg>
+  <div class="brand" style="position:absolute;left:96px;top:84px"><svg><use href="#logo"/></svg>Explore <span class="mono" style="margin-left:10px;color:var(--blue)">2.3</span></div>
+  <h1 style="position:absolute;left:96px;top:208px;font-size:98px;line-height:0.98;font-weight:560;letter-spacing:-0.05em">
+    Explore,<br /><span class="serif" style="font-size:110px;color:#cddcff">dans la poche.</span>
+  </h1>
+  <ol id="annonce" class="mono" style="position:absolute;left:100px;top:500px;list-style:none;padding:0;display:grid;gap:24px"></ol>
+  <div class="foot mono" style="left:96px;right:96px;bottom:64px"><span>Android 7+ · gratuit, sans compte obligatoire</span><span><b>explore.thefoxy.me</b></span></div>
+  <div class="phone" style="left:880px;top:96px;--w:300px"><img src="captures/site-ilot.png" alt="" /></div>
+  <div class="phone" style="left:1216px;top:168px;--w:282px"><img src="captures/menu.png" alt="" /></div>
+</section>
+
 <script>
   // Une planche par rendu : ?p=1…4 (les autres sont masquées).
   const only = new URLSearchParams(location.search).get('p');
@@ -186,6 +202,14 @@
   ticks.innerHTML = ['0', '55', '110', '165', '220 ms'].map((x) => `<span>${x}</span>`).join('');
   seq.append(ticks);
   }
+
+  const annonce = document.getElementById('annonce');
+  if (annonce)
+  [['01', 'L’îlot flottant, le site flouté dessous'], ['02', 'Le bouclier anti-pub, comme sur PC'], ['03', 'Navigateur par défaut et partage'], ['04', 'Favoris et historique synchronisés']].forEach(([n, x]) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<b style="color:#5b95ff">${n}</b>&nbsp;&nbsp;&nbsp;${x}`;
+    annonce.append(li);
+  });
 
   const list = document.getElementById('list');
   if (list)
