@@ -13,7 +13,8 @@ import { Pill } from './Pill';
 import { backAction } from './session';
 import { Sheet } from './Sheet';
 import { TabGrid } from './TabGrid';
-import { captureThumb, openers, useMobileTabs } from './useMobileTabs';
+import { openers } from './popups';
+import { captureThumb, useMobileTabs } from './useMobileTabs';
 
 /** Panneau plein écran ouvert au-dessus du site : adresse, vue des onglets ou menu. */
 type Panel = 'sheet' | 'grid' | 'menu';

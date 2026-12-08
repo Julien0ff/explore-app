@@ -131,6 +131,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   private fun install() {
+    // Onglets privés d'une session précédente (app tuée sans les fermer) : on n'en garde rien.
+    if (privateProfiles) runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }
     // Bord à bord : les sites passent sous la barre de gestes, l'interface flotte par-dessus.
     WindowCompat.setDecorFitsSystemWindows(activity.window, false)
     activity.window.navigationBarColor = Color.TRANSPARENT
@@ -202,7 +204,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
   /** Taille et position de la vue de l'interface, d'après la dernière demande et les barres système. */
   private fun applyLayout() {
-    if (!::ui.isInitialized) return
+    if (!::ui.isInitialized || !::root.isInitialized) return
     val l = layout
     val params = if (l.mode == "full") {
       FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
@@ -379,24 +381,27 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     WindowInsetsControllerCompat(activity.window, activity.window.decorView).show(WindowInsetsCompat.Type.systemBars())
   }
 
-  /** Liens que la WebView ne sait pas ouvrir (intent:, mailto:, tel:, applications) : on les confie au système. */
-  private fun openExternally(url: String): Boolean {
-    val uri = Uri.parse(url)
+  /**
+   * Liens que la WebView ne sait pas ouvrir (intent:, mailto:, tel:, applications) : on les confie au système,
+   * seulement sur un lien touché dans la page principale, sans droits sur nos fichiers. La page de repli
+   * (lien intent: sans application) se charge dans l'onglet qui l'a demandée, et seulement si c'est une adresse web.
+   */
+  private fun openExternally(view: WebView, request: WebResourceRequest): Boolean {
+    val url = request.url.toString()
+    val uri = request.url
     if (uri.scheme in setOf("http", "https", "about", "data", "blob", "javascript", "file")) return false
+    if (!LinkPolicy.mayLaunch(request.hasGesture(), request.isForMainFrame)) return true
     val intent = if (uri.scheme == "intent") runCatching { Intent.parseUri(url, Intent.URI_INTENT_SCHEME) }.getOrNull() else Intent(Intent.ACTION_VIEW, uri)
-    if (intent != null) {
-      intent.addCategory(Intent.CATEGORY_BROWSABLE)
-      intent.component = null
-      intent.selector = null
-      try {
-        activity.startActivity(intent)
-        return true
-      } catch (_: ActivityNotFoundException) {
-        // Application absente : la page de repli fournie par le lien, s'il y en a une.
-        intent.getStringExtra("browser_fallback_url")?.let { fallback ->
-          active?.let { tabs[it] }?.view?.loadUrl(fallback)
-        }
-      }
+    if (intent == null || intent.`package` == activity.packageName) return true
+    intent.addCategory(Intent.CATEGORY_BROWSABLE)
+    intent.component = null
+    intent.selector = null
+    intent.clipData = null
+    intent.flags = LinkPolicy.stripGrants(intent.flags)
+    try {
+      activity.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+      intent.getStringExtra("browser_fallback_url")?.takeIf { LinkPolicy.fallbackAllowed(it) }?.let { view.loadUrl(it) }
     }
     return true
   }
@@ -404,12 +409,11 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   @SuppressLint("SetJavaScriptEnabled")
   private fun createSite(id: String, incognito: Boolean): Site {
     val view = WebView(activity)
-    if (incognito && privateProfiles) {
-      runCatching {
-        ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
-        WebViewCompat.setProfile(view, PRIVATE_PROFILE)
-      }
-    }
+    // Profil séparé pour la navigation privée ; s'il est indisponible, au moins pas de cache sur le disque.
+    val profiled = incognito && privateProfiles && runCatching {
+      ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
+      WebViewCompat.setProfile(view, PRIVATE_PROFILE)
+    }.isSuccess
     view.settings.apply {
       javaScriptEnabled = true
       domStorageEnabled = true
@@ -423,7 +427,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       setSupportZoom(true)
       builtInZoomControls = true
       displayZoomControls = false
-      if (incognito && !privateProfiles) cacheMode = WebSettings.LOAD_NO_CACHE
+      if (incognito && !profiled) cacheMode = WebSettings.LOAD_NO_CACHE
     }
     view.isHorizontalScrollBarEnabled = false
     view.isVerticalScrollBarEnabled = false
@@ -438,7 +442,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
     view.webViewClient = object : WebViewClient() {
       override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean =
-        openExternally(request.url.toString())
+        openExternally(v, request)
 
       override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
         trigger("loading", JSObject().put("id", id).put("url", url))

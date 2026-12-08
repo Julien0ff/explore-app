@@ -5,10 +5,9 @@ import { sleepTab, useTabs, type Tab } from '../store/tabs';
 import { useThumbs } from '../store/thumbs';
 import { isInternal } from '../lib/url';
 import { tabsMobile, type Insets } from './bridge';
+import { closeWindow, openers } from './popups';
 import { toSleep } from './session';
 
-/** Onglets ouverts par un autre (fenêtre d'un site) : le retour Android les ferme et revient à l'ouvreur. */
-export const openers = new Map<string, string>();
 
 /** Page de site à montrer pour cet onglet (aucune pour une page interne ou un onglet sans page). */
 const shownFor = (tab: Tab | undefined) => (tab && !isInternal(tab.url) && tab.native ? tab.id : undefined);
@@ -76,7 +75,7 @@ export function useMobileTabs() {
         openers.set(id, opener);
         tabs().adopt(id, url, opener);
       }),
-      tabsMobile.on('closed', ({ id }) => known(id) && tabs().close(id)),
+      tabsMobile.on('closed', ({ id }) => closeWindow(id)),
       tabsMobile.on('insets', applyInsets),
     ]).then((fns) => {
       if (!alive) return fns.forEach((off) => off());
