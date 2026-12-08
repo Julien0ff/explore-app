@@ -1,0 +1,15 @@
+[package]
+name = "tauri-plugin-explore-tabs"
+version = "0.1.0"
+description = "Explore mobile : pages des sites dans des vues web natives, sous l'interface"
+authors = ["Foxy"]
+license = "GPL-3.0"
+edition = "2021"
+rust-version = "1.80"
+links = "tauri-plugin-explore-tabs"
+
+[dependencies]
+tauri = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

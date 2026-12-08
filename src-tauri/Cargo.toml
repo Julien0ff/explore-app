@@ -39,6 +39,10 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native-sync-persistent", "crypto-rust"] }
 discord-rich-presence = "0.2"
 
+# Mobile : pages des sites dans des vues web natives (plugin Kotlin / Swift).
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-explore-tabs = { path = "plugins/explore-tabs" }
+
 # Capture d'écran des onglets : API de chaque moteur web.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"

@@ -76,6 +76,7 @@ pub fn run() {
 fn run_mobile() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_explore_tabs::init())
         .setup(|app| {
             tauri::WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .background_color(NIGHT)
