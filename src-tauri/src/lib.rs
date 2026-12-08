@@ -1,22 +1,41 @@
+// Bureau : chaque onglet est une webview enfant, derrière le proxy local (bouclier, VPN).
+#[cfg(desktop)]
 mod capture;
+#[cfg(desktop)]
 mod default_browser;
+#[cfg(desktop)]
 mod presence;
+#[cfg(desktop)]
 mod proxy;
+#[cfg(desktop)]
 mod script;
+#[cfg(desktop)]
+mod shield;
+#[cfg(desktop)]
+mod smoke;
+#[cfg(desktop)]
+mod tabs;
+#[cfg(desktop)]
+mod vault;
+#[cfg(desktop)]
+mod vpn;
+// Communs au bureau et au mobile.
 mod search;
 mod services;
-mod shield;
-mod smoke;
-mod tabs;
-mod vault;
-mod vpn;
 
+#[cfg(desktop)]
 use std::sync::atomic::AtomicBool;
+#[cfg(desktop)]
 use std::sync::Arc;
-use tauri::{Emitter, LogicalPosition, Manager, Url, WebviewBuilder, WebviewUrl};
+#[cfg(desktop)]
+use tauri::{Emitter, LogicalPosition, Manager, Url, WebviewBuilder};
+use tauri::WebviewUrl;
+#[cfg(desktop)]
 use tauri_plugin_deep_link::DeepLinkExt;
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
+#[cfg(desktop)]
 /// Ouvre un sélecteur de fichier et renvoie le contenu d'un export de favoris (HTML).
 #[tauri::command]
 async fn import_bookmarks_file(app: tauri::AppHandle) -> Option<String> {
@@ -30,8 +49,10 @@ async fn import_bookmarks_file(app: tauri::AppHandle) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
+#[cfg(desktop)]
 static PENDING_LINKS: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::new());
 
+#[cfg(desktop)]
 /// Liens explore:// reçus avant que l'interface écoute (lancement par un lien).
 #[tauri::command]
 fn take_deep_links() -> Vec<String> {
@@ -41,7 +62,40 @@ fn take_deep_links() -> Vec<String> {
 /// Fond bleu nuit de la fenêtre, le même que l'écran de lancement : pas d'éclair blanc à l'ouverture.
 const NIGHT: tauri::window::Color = tauri::window::Color(13, 20, 38, 255);
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(desktop)]
+    run_desktop();
+    #[cfg(mobile)]
+    run_mobile();
+}
+
+/// Mobile : une seule fenêtre pour l'interface ; les pages des sites sont des vues natives
+/// gérées par le plugin explore-tabs, sous l'interface.
+#[cfg(mobile)]
+fn run_mobile() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            tauri::WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .background_color(NIGHT)
+                .build()?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            search::search_web,
+            search::search_vertical,
+            search::search_suggest,
+            search::search_answer,
+            services::weather,
+            services::feedback_send,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erreur au lancement d'Explore");
+}
+
+#[cfg(desktop)]
+fn run_desktop() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if let Some(window) = app.get_window("main") {

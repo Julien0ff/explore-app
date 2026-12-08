@@ -41,3 +41,7 @@ YT-Download/
 
 # Maquettes de brainstorming
 .superpowers/
+
+# Projets natifs mobiles : générés en CI (tauri android/ios init)
+src-tauri/gen/android
+src-tauri/gen/apple

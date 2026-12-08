@@ -1,6 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "ui",
+  "platforms": ["linux", "macOS", "windows"],
   "description": "Permissions de l'interface d'Explore. Les onglets web n'en ont aucune.",
   "windows": ["main"],
   "webviews": ["ui"],
