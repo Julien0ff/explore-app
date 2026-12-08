@@ -1,6 +1,7 @@
 mod capture;
 mod presence;
 mod proxy;
+mod script;
 mod search;
 mod services;
 mod shield;
@@ -109,6 +110,8 @@ pub fn run() {
             tabs::tab_close,
             tabs::tab_url,
             tabs::tab_fill,
+            tabs::tab_ambient,
+            tabs::tab_playing,
             tabs::tabs_layout,
             tabs::tab_action,
             capture::tab_capture,

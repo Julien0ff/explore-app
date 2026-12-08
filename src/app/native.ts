@@ -35,6 +35,10 @@ export const native = {
     action: (id: string, action: TabAction) => call<void>('tab_action', { id, action }),
     clearData: () => call<void>('clear_browsing_data'),
     fill: (id: string, site: string, username: string, password: string) => call<void>('tab_fill', { id, site, username, password }),
+    /** Couleur dominante de la page (`#rrggbb`), pour l'éclairage ambiant. */
+    ambient: (id: string) => call<string | null>('tab_ambient', { id }, null),
+    /** Vrai si une vidéo ou un son joue dans l'onglet (on ne le met pas en veille). */
+    playing: (id: string) => call<boolean>('tab_playing', { id }, false),
   },
   shield: {
     info: () => call<ShieldInfo>('shield_info', undefined, { enabled: true, blocked: 0, list_size: 0, user_domains: [] }),
@@ -116,7 +120,6 @@ export type NativeEvents = {
   download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed'; size?: number | null };
   'shield:stats': number;
   'vpn:down': null;
-  'tab:color': { id: string; color: string | null };
   'password:fill': { id: string; site: string };
   'password:offer': { id: string; site: string; username: string | null; password: string | null };
   'deep-link': string;

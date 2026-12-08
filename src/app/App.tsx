@@ -4,6 +4,8 @@ import { useSettings, useT } from './store/settings';
 import { useTabs } from './store/tabs';
 import { useWindowDrag } from './hooks/useWindowDrag';
 import { useNativeEvents } from './hooks/useNativeEvents';
+import { useAmbient } from './hooks/useAmbient';
+import { useTabSleep } from './hooks/useTabSleep';
 import { TabColumn, TabStrip } from './components/Tabs';
 import { Toolbar } from './components/Toolbar';
 import { Viewport } from './components/Viewport';
@@ -92,6 +94,8 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
 export function App() {
   useNativeEvents();
   useWindowDrag();
+  useAmbient();
+  useTabSleep();
   const { tabPosition, windowStyle, showBookmarksBar, ambient } = useSettings();
   // Éclairage ambiant : couleur de la page web affichée (pas des pages internes).
   const ambientColor = useTabs((s) => {
@@ -115,10 +119,11 @@ export function App() {
   return (
     <div
       className="relative flex h-full w-full"
-      data-ambient={ambientColor ? '' : undefined}
-      style={ambientColor ? ({ '--ambient': ambientColor } as React.CSSProperties) : undefined}
+      data-ambient={ambient ? '' : undefined}
+      // Sans couleur, on revient en douceur à la teinte de base plutôt que d'un coup.
+      style={ambient ? ({ '--ambient': ambientColor ?? 'var(--base)' } as React.CSSProperties) : undefined}
     >
-      {ambientColor && <div className="ambient-glow" aria-hidden />}
+      {ambient && <div className="ambient-glow" data-lit={ambientColor ? '' : undefined} aria-hidden />}
       {vertical && <Sidebar side={tabPosition} />}
       <main className="flex min-w-0 flex-1 flex-col">
         {tabPosition === 'top' && strip}

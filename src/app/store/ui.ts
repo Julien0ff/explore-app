@@ -15,6 +15,9 @@ export type Confirm = {
   onConfirm: (value?: string) => void;
 };
 
+/** Notification discrète ; avec une action, elle reste plus longtemps et porte un bouton. */
+export type Toast = { text: string; key: number; action?: { label: string; run: () => void } };
+
 type UiStore = {
   panel: SidePanel;
   dialog: Dialog;
@@ -25,7 +28,7 @@ type UiStore = {
   covers: Set<string>;
   /** Décalage vertical de la page (suggestions de la barre d'adresse). */
   pushDown: number;
-  toast: { text: string; key: number } | null;
+  toast: Toast | null;
   findOpen: boolean;
   capture: Capture | null;
   setCapture: (c: Capture | null) => void;
@@ -36,7 +39,7 @@ type UiStore = {
   ask: (c: Confirm | null) => void;
   cover: (key: string, on: boolean) => void;
   setPushDown: (px: number) => void;
-  notify: (text: string) => void;
+  notify: (text: string, action?: Toast['action']) => void;
   setFind: (open: boolean) => void;
 };
 
@@ -71,7 +74,7 @@ export const useUi = create<UiStore>()((set) => ({
       return { covers };
     }),
   setPushDown: (pushDown) => set({ pushDown }),
-  notify: (text) => set({ toast: { text, key: Date.now() } }),
+  notify: (text, action) => set({ toast: { text, key: Date.now(), action } }),
   setFind: (findOpen) => set({ findOpen }),
 }));
 

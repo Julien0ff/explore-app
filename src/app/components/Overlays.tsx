@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowElbowDownLeft, BookmarkSimple, Cards, Clock, Lightning, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowElbowDownLeft, BookmarkSimple, Cards, Clock, Lightning, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useLibrary } from '../store/library';
 import { useSettings, useT, type ActionId } from '../store/settings';
 import { useTabs } from '../store/tabs';
@@ -68,13 +68,30 @@ export function Toast() {
   const [hidden, setHidden] = useState<number | null>(null);
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setHidden(toast.key), 2200);
+    const timer = setTimeout(() => setHidden(toast.key), toast.action ? 12000 : 2200);
     return () => clearTimeout(timer);
   }, [toast]);
   if (!toast || hidden === toast.key) return null;
+  const close = () => setHidden(toast.key);
   return (
-    <div key={toast.key} role="status" className="float toast-in fixed bottom-4 left-1/2 z-[60] -translate-x-1/2 px-4 py-2">
-      {toast.text}
+    <div key={toast.key} role="status" className="float toast-in fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 px-4 py-2">
+      <span>{toast.text}</span>
+      {toast.action && (
+        <>
+          <button
+            className="btn-primary h-7 px-3 text-xs"
+            onClick={() => {
+              toast.action!.run();
+              close();
+            }}
+          >
+            {toast.action.label}
+          </button>
+          <button className="btn-icon -mr-2 size-7" aria-label="Fermer" onClick={close}>
+            <X size={13} />
+          </button>
+        </>
+      )}
     </div>
   );
 }

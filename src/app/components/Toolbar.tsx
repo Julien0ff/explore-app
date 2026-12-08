@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { ArrowClockwise, ArrowsVertical, Camera, ArrowLeft, ArrowRight, BookOpenText, BookmarkSimple, ClockCounterClockwise, Code, Columns, DotsThreeVertical, DownloadSimple, EyeSlash, FloppyDisk, GearSix, GlobeHemisphereWest, Key, MagnifyingGlass, Minus, PictureInPicture, Plus, Shield, ShieldSlash, User, X } from '@phosphor-icons/react';
+import { ArrowCircleUp, ArrowClockwise, ArrowsVertical, Camera, ArrowLeft, ArrowRight, BookOpenText, BookmarkSimple, ClockCounterClockwise, Code, Columns, DotsThreeVertical, DownloadSimple, EyeSlash, FloppyDisk, GearSix, GlobeHemisphereWest, Key, MagnifyingGlass, Minus, PictureInPicture, Plus, Shield, ShieldSlash, User, X } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
@@ -17,6 +17,39 @@ import { useMenu } from '../hooks/useMenu';
 import type { MenuEntry } from '../components/Menu';
 import { WindowControls } from './WindowControls';
 import { useShield } from '../hooks/useShield';
+import { useUpdate } from '../store/update';
+
+/**
+ * Pastille de mise à jour : reste visible dans la barre d'outils (la notification de démarrage,
+ * elle, peut passer sous une page web). Un clic télécharge puis relance l'application.
+ */
+function UpdateChip() {
+  const t = useT();
+  const { phase, version, progress, dismissed, install, dismiss } = useUpdate();
+  if (dismissed || (phase !== 'available' && phase !== 'downloading' && phase !== 'ready')) return null;
+  const label =
+    phase === 'downloading'
+      ? `${Math.round(progress * 100)} %`
+      : phase === 'ready'
+        ? t('Redémarrer', 'Restart')
+        : t('Mettre à jour', 'Update');
+  return (
+    <div className="update-chip flex h-7 items-center rounded-full bg-accent/15 pr-0.5 pl-2.5 text-xs text-accent">
+      <button
+        className="flex items-center gap-1.5 font-medium"
+        disabled={phase === 'downloading'}
+        title={t(`Installer Explore ${version} et redémarrer`, `Install Explore ${version} and restart`)}
+        onClick={() => void install(true)}
+      >
+        <ArrowCircleUp size={15} weight="fill" />
+        <span className="tabular-nums">{label}</span>
+      </button>
+      <button className="ml-1 grid size-6 place-items-center rounded-full opacity-60 hover:bg-accent/20 hover:opacity-100" aria-label={t('Plus tard', 'Later')} title={t('Plus tard', 'Later')} onClick={dismiss}>
+        <X size={11} />
+      </button>
+    </div>
+  );
+}
 
 export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
   const t = useT();
@@ -122,6 +155,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
         )}
       </div>
 
+      <UpdateChip />
       <button
         className={`btn-icon w-auto gap-1.5 px-2 ${panel === 'shield' ? 'bg-hover text-fg' : ''}`}
         title={t('Bouclier anti-pub', 'Ad shield')}

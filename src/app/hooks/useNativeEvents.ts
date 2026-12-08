@@ -4,6 +4,7 @@ import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { entriesFor, offerKind, rememberPassword } from '../lib/passwords';
+import { useUpdate } from '../store/update';
 import { useUi } from '../store/ui';
 import { runShortcut } from '../lib/actions';
 import { comboFromEvent } from '../lib/keys';
@@ -38,7 +39,6 @@ export function useNativeEvents() {
           else library().retitle(nextUrl, title);
         }
       }),
-      on('tab:color', ({ id, color }) => known(id) && tabs().patch(id, { color })),
       on('tab:internal', ({ id, url }) => known(id) && tabs().load(id, url)),
       on('tab:open', ({ url, opener }) => {
         const parent = known(opener);
@@ -147,13 +147,13 @@ export function useNativeEvents() {
   useEffect(() => {
     if (!isTauri || import.meta.env.DEV) return;
     const timer = setTimeout(async () => {
-      try {
-        const { check } = await import('@tauri-apps/plugin-updater');
-        const update = await check();
-        if (update) useUi.getState().notify(t(`Explore ${update.version} est disponible — Réglages › À propos`, `Explore ${update.version} is available — Settings › About`));
-      } catch {
-        /* pas de réseau ou mise à jour non configurée */
-      }
+      // Hors ligne ou mise à jour non configurée : la phase passe à « error », sans bruit.
+      const update = await useUpdate.getState().check();
+      if (update)
+        useUi.getState().notify(t(`Explore ${update.version} est disponible`, `Explore ${update.version} is available`), {
+          label: t('Installer et redémarrer', 'Install and restart'),
+          run: () => void useUpdate.getState().install(true),
+        });
     }, 8000);
     return () => clearTimeout(timer);
   }, [t]);

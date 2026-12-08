@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CaretDown, CaretUp, X } from '@phosphor-icons/react';
-import { native, type TabRect } from '../native';
+import { capture, native, type TabRect } from '../native';
 import { useT } from '../store/settings';
 import { useTabs, type Tab } from '../store/tabs';
 import { useUi, useWebCovered } from '../store/ui';
@@ -76,6 +76,56 @@ function FindBar({ tabId }: { tabId: string }) {
   );
 }
 
+/** Au-delà, on masque la page sans attendre son image (mieux vaut un vide qu'un menu en retard). */
+const FREEZE_TIMEOUT_MS = 300;
+
+/**
+ * Les webviews natives passent toujours au-dessus de l'interface : quand un menu, la palette
+ * ou un dialogue recouvre la page, il faut les masquer. Pour ne pas laisser un grand vide,
+ * on photographie d'abord chaque page visible et on affiche cette image figée à sa place.
+ */
+function useFrozenPanes(covered: boolean, ids: string[]) {
+  const [ready, setReady] = useState(false);
+  const [shots, setShots] = useState<Record<string, string>>({});
+  const idsKey = ids.join(',');
+
+  useEffect(() => {
+    const replace = (next: Record<string, string>) =>
+      setShots((old) => {
+        Object.values(old).forEach((u) => URL.revokeObjectURL(u));
+        return next;
+      });
+    if (!covered) {
+      // La webview réapparaît au-dessus de l'image : on ne la retire qu'ensuite.
+      // (Si un menu se rouvre entre-temps, l'image encore fraîche resservira.)
+      const timer = window.setTimeout(() => {
+        setReady(false);
+        replace({});
+      }, 200);
+      return () => window.clearTimeout(timer);
+    }
+    let cancelled = false;
+    const take = (id: string) =>
+      Promise.race([
+        capture.take(id, false),
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('trop lent')), FREEZE_TIMEOUT_MS)),
+      ])
+        .then((png) => [id, URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }))] as const)
+        .catch(() => null);
+    void Promise.all(idsKey ? idsKey.split(',').map(take) : []).then((entries) => {
+      const fresh = Object.fromEntries(entries.filter((e) => e !== null));
+      if (cancelled) return Object.values(fresh).forEach((u) => URL.revokeObjectURL(u));
+      replace(fresh);
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [covered, idsKey]);
+
+  return { hidden: covered && ready, shots };
+}
+
 /**
  * Zone de contenu. Les pages internes sont rendues ici ; pour les pages web,
  * on mesure l'emplacement et on y place la webview native correspondante.
@@ -92,18 +142,22 @@ export function Viewport() {
   const partner = active.splitWith ? tabs.find((t) => t.id === active.splitWith) : undefined;
   const panes = partner ? [active, partner] : [active];
   const [ratio, setRatio] = useState(0.5);
+  const webIds = panes.filter((t) => !isInternal(t.url)).map((t) => t.id);
+  const { hidden, shots } = useFrozenPanes(covered, webIds);
+  // Palette et dialogues passent au premier plan : la page figée s'efface derrière eux.
+  const dimmed = useUi((s) => s.palette || s.dialog !== null || s.confirm !== null);
 
   const layout = useCallback(() => {
     if (!root.current) return;
     const rects: TabRect[] = [];
-    if (!covered) {
+    if (!hidden) {
       root.current.querySelectorAll<HTMLElement>('[data-web-pane]').forEach((el) => {
         const r = el.getBoundingClientRect();
         rects.push({ id: el.dataset.webPane!, x: r.left, y: r.top + pushDown, width: r.width, height: r.height });
       });
     }
     void native.tabs.layout(rects);
-  }, [covered, pushDown]);
+  }, [hidden, pushDown]);
 
   useLayoutEffect(layout);
 
@@ -153,7 +207,13 @@ export function Viewport() {
               style={{ flex: partner ? `${i === 0 ? ratio : 1 - ratio} 1 0` : '1 1 0' }}
               onMouseDown={() => tab.id !== activeId && useTabs.getState().activate(tab.id)}
             >
-              {isInternal(tab.url) ? <InternalPage tab={tab} /> : <div data-web-pane={tab.id} className="absolute inset-0" />}
+              {isInternal(tab.url) ? <InternalPage tab={tab} /> : (
+                <div data-web-pane={tab.id} className="absolute inset-0">
+                  {shots[tab.id] && (
+                    <img src={shots[tab.id]} alt="" draggable={false} className={`frozen-page pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-left-top ${dimmed ? 'is-dimmed' : ''}`} />
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}

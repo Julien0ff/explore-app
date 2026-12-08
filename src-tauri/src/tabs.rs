@@ -115,8 +115,17 @@ const PASSWORD_BRIDGE: &str = r#"
     const key = data.username + '\n' + data.password;
     if (key === last) return;
     last = key;
+    // Gardée aussi pour l'application : si WebKit bloque `window.open` (connexion lancée
+    // par un script, sans clic), elle la relit au départ de la page suivante.
+    pending = JSON.stringify(data);
     send('offer', data);
   };
+  let pending = '';
+  Object.defineProperty(window, '__exploreTakeOffer', {
+    value: () => { const p = pending; pending = ''; return p; },
+    configurable: false,
+    writable: false,
+  });
   addEventListener('submit', (e) => offer(e.target), true);
   addEventListener('click', (e) => {
     const b = e.target instanceof Element && e.target.closest('button, input[type=submit]');
@@ -141,7 +150,7 @@ const PASSWORD_BRIDGE: &str = r#"
 "#;
 
 /// Éclairage ambiant : la couleur dominante de la page (theme-color, halo des vidéos
-/// YouTube, sinon fond de la page), renvoyée seulement quand elle change.
+/// YouTube, sinon fond de la page), que l'application lit à intervalles réguliers.
 const AMBIENT_BRIDGE: &str = r#"
 (() => {
   if (window.top !== window) return;
@@ -177,31 +186,31 @@ const AMBIENT_BRIDGE: &str = r#"
     const meta = metas.find((m) => !m.media || matchMedia(m.media).matches) || metas[0];
     return video() || resolve(meta && meta.content) || hex(getComputedStyle(document.body || document.documentElement).backgroundColor) || hex(getComputedStyle(document.documentElement).backgroundColor);
   };
-  let last = '';
-  const report = () => {
-    if (document.visibilityState !== 'visible' || !document.documentElement) return;
-    const color = pick() || 'none';
-    if (color === last) return;
-    last = color;
-    window.open('explore://ambient/?c=' + encodeURIComponent(color));
-  };
-  addEventListener('load', report);
-  addEventListener('pageshow', report);
-  document.addEventListener('visibilitychange', report);
-  setInterval(report, 2000);
+  // Lue par l'application (`tab_ambient`) : une page ne peut pas nous écrire sans clic.
+  Object.defineProperty(window, '__exploreAmbient', { value: () => pick() || '', configurable: false, writable: false });
 })();
 "#;
 
-/// Couleur `#rrggbb` envoyée par une page, ou rien si elle est mal formée.
-fn ambient_color(url: &url::Url) -> Option<String> {
-    let c = url.query_pairs().find(|(k, _)| k == "c")?.1.to_ascii_lowercase();
+/// Couleur `#rrggbb` renvoyée par une page, ou rien si elle est mal formée.
+fn ambient_color(raw: &str) -> Option<String> {
+    let c = raw.trim().to_ascii_lowercase();
     (c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())).then_some(c)
 }
 
-#[derive(Clone, Serialize)]
-struct AmbientPayload {
-    id: String,
-    color: Option<String>,
+/// Une vidéo ou un son joue-t-il dans l'onglet ? (Un onglet qui joue n'est pas mis en veille.)
+#[tauri::command]
+pub async fn tab_playing(tabs: State<'_, Tabs>, id: String) -> Result<bool, String> {
+    let webview = tabs.webview(&id).ok_or("onglet inconnu")?;
+    let script = "[...document.querySelectorAll('video,audio')].some((m) => !m.paused && !m.muted && m.readyState > 2) ? 'oui' : ''";
+    Ok(crate::script::eval_string(&webview, script).await?.is_some())
+}
+
+/// Couleur dominante de la page affichée par l'onglet (éclairage ambiant).
+#[tauri::command]
+pub async fn tab_ambient(tabs: State<'_, Tabs>, id: String) -> Result<Option<String>, String> {
+    let webview = tabs.webview(&id).ok_or("onglet inconnu")?;
+    let raw = crate::script::eval_string(&webview, "window.__exploreAmbient ? window.__exploreAmbient() : ''").await?;
+    Ok(raw.as_deref().and_then(ambient_color))
 }
 
 #[derive(Clone, Serialize)]
@@ -235,14 +244,46 @@ fn password_request(app: &AppHandle, id: &str, webview: &tauri::Webview, url: &u
     let param = |name: &str| url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned());
     match kind {
         "fill" => emit(app, "password:fill", PasswordPayload { id: id.into(), site, username: None, password: None }),
-        "offer" => emit(app, "password:offer", PasswordPayload {
+        "offer" => {
+            // Reçue par le canal direct : la copie de secours ne doit pas reproposer la même chose.
+            let _ = webview.eval(TAKE_OFFER);
+            emit(app, "password:offer", PasswordPayload {
             id: id.into(),
             site,
             username: param("username"),
             password: param("password").filter(|p| !p.is_empty()),
-        }),
+        })
+        }
         _ => {}
     }
+}
+
+const TAKE_OFFER: &str = "window.__exploreTakeOffer ? window.__exploreTakeOffer() : ''";
+
+#[derive(Deserialize)]
+struct PendingOffer {
+    username: String,
+    password: String,
+}
+
+/// Secours : au départ d'une navigation, relit l'identifiant saisi sur la page qu'on quitte
+/// si `window.open` a été bloqué. Le site est la dernière page HTTPS chargée par l'onglet,
+/// jamais une adresse fournie par la page.
+fn recover_offer(app: AppHandle, id: String, webview: Webview, left: Option<url::Url>) {
+    let Some(site) = left.filter(|u| u.scheme() == "https").and_then(|u| bare_host(u.as_str())) else { return };
+    tauri::async_runtime::spawn(async move {
+        let Ok(Some(json)) = crate::script::eval_string(&webview, TAKE_OFFER).await else { return };
+        let Ok(offer) = serde_json::from_str::<PendingOffer>(&json) else { return };
+        if offer.password.is_empty() {
+            return;
+        }
+        emit(&app, "password:offer", PasswordPayload {
+            id,
+            site,
+            username: Some(offer.username),
+            password: Some(offer.password),
+        });
+    });
 }
 
 /// Remplit le formulaire de connexion de l'onglet, si l'entrée correspond bien au site affiché.
@@ -257,6 +298,45 @@ pub fn tab_fill(tabs: State<Tabs>, id: String, site: String, username: String, p
     webview
         .eval(format!("window.__exploreFill && window.__exploreFill(...{args})"))
         .map_err(|e| e.to_string())
+}
+
+/// Fournisseurs de connexion qui ouvrent une fenêtre et répondent par `window.opener`.
+const AUTH_POPUP_HOSTS: &[&str] = &[
+    "accounts.google.com",
+    "appleid.apple.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+    "github.com/login",
+    "discord.com/oauth2",
+    "discord.com/api/oauth2",
+    "www.facebook.com/dialog",
+    "www.facebook.com/v",
+    "twitter.com/i/oauth2",
+    "x.com/i/oauth2",
+    "api.twitter.com/oauth",
+    "id.twitch.tv/oauth2",
+    "www.paypal.com/connect",
+    "www.paypal.com/checkoutnow",
+    "auth0.com",
+    "firebaseapp.com/__/auth",
+    "accounts.spotify.com",
+    "www.linkedin.com/oauth",
+    "slack.com/oauth",
+    "gitlab.com/oauth",
+];
+
+/// L'adresse est-elle une fenêtre de connexion (OAuth) à ouvrir telle quelle ?
+fn is_auth_popup(url: &Url) -> bool {
+    if url.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = url.host_str() else { return false };
+    let target = format!("{host}{}", url.path());
+    AUTH_POPUP_HOSTS.iter().any(|p| {
+        let (p_host, p_path) = p.split_once('/').map_or((*p, ""), |(h, rest)| (h, rest));
+        let host_ok = host == p_host || host.ends_with(&format!(".{p_host}"));
+        host_ok && (p_path.is_empty() || target[host.len()..].trim_start_matches('/').starts_with(p_path))
+    }) || url.path().contains("/oauth2/authorize") || url.path().contains("/oauth/authorize")
 }
 
 fn label(id: &str) -> String {
@@ -314,10 +394,18 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         .initialization_script(AMBIENT_BRIDGE)
         .on_page_load({
             let (app, id) = (app.clone(), id.clone());
-            move |_, payload| {
+            // Dernière page chargée : le site d'un mot de passe saisi avant de la quitter.
+            let shown: std::sync::Arc<Mutex<Option<url::Url>>> = Default::default();
+            move |webview, payload| {
                 let event = match payload.event() {
-                    PageLoadEvent::Started => "tab:loading",
-                    PageLoadEvent::Finished => "tab:loaded",
+                    PageLoadEvent::Started => {
+                        recover_offer(app.clone(), id.clone(), webview.clone(), shown.lock().clone());
+                        "tab:loading"
+                    }
+                    PageLoadEvent::Finished => {
+                        *shown.lock() = Some(payload.url().clone());
+                        "tab:loaded"
+                    }
                 };
                 emit(&app, event, TabPayload { id: id.clone(), url: Some(payload.url().to_string()), title: None });
             }
@@ -345,12 +433,14 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
             move |url, _| {
                 if let Some(combo) = url.as_str().strip_prefix("explore://shortcut/") {
                     emit(&app, "tab:shortcut", combo.to_string());
-                } else if url.scheme() == "explore" && url.host_str() == Some("ambient") {
-                    emit(&app, "tab:color", AmbientPayload { id: id.clone(), color: ambient_color(&url) });
                 } else if url.scheme() == "explore" && url.host_str() == Some("password") {
                     if let Some(webview) = app.state::<Tabs>().webview(&id) {
                         password_request(&app, &id, &webview, &url);
                     }
+                } else if is_auth_popup(&url) {
+                    // Vraie fenêtre liée à la page : elle garde `window.opener` pour renvoyer
+                    // le résultat de la connexion (sinon « Se connecter avec Google » échoue).
+                    return NewWindowResponse::Allow;
                 } else {
                     emit(&app, "tab:open", OpenRequest { url: url.to_string(), opener: id.clone() });
                 }
@@ -568,6 +658,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn auth_popups_are_recognised() {
+        let p = |u: &str| is_auth_popup(&Url::parse(u).unwrap());
+        assert!(p("https://accounts.google.com/o/oauth2/v2/auth?client_id=x"));
+        assert!(p("https://github.com/login/oauth/authorize?x=1"));
+        assert!(p("https://discord.com/oauth2/authorize?x=1"));
+        assert!(p("https://myapp.firebaseapp.com/__/auth/handler"));
+        assert!(p("https://sso.example.com/oauth2/authorize"));
+        assert!(!p("https://github.com/explore"));
+        assert!(!p("https://evil-accounts.google.com.io/"));
+        assert!(!p("http://accounts.google.com/"));
+        assert!(!p("https://ads.example.com/popup"));
+    }
+
+    #[test]
     fn labels_are_sanitized() {
         assert_eq!(label("abc-1"), "tab-abc-1");
         assert_eq!(label("a/b c"), "tab-abc");
@@ -598,11 +702,10 @@ mod password_tests {
 
     #[test]
     fn ambient_color_is_strict_hex() {
-        let c = |q: &str| ambient_color(&url::Url::parse(&format!("explore://ambient/?c={q}")).unwrap());
-        assert_eq!(c("%23FF0080").as_deref(), Some("#ff0080"));
-        assert_eq!(c("none"), None);
-        assert_eq!(c("%23ff00"), None);
-        assert_eq!(c("red;x"), None);
+        assert_eq!(ambient_color("#FF0080").as_deref(), Some("#ff0080"));
+        assert_eq!(ambient_color(""), None);
+        assert_eq!(ambient_color("#ff00"), None);
+        assert_eq!(ambient_color("red;xxx"), None);
     }
 
     #[test]

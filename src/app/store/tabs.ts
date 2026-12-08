@@ -19,6 +19,8 @@ export type Tab = {
   splitDir: 'row' | 'column';
   /** Couleur dominante de la page, pour l'éclairage ambiant. */
   color?: string | null;
+  /** En veille : la webview a été libérée, elle sera recréée à la prochaine activation. */
+  asleep?: boolean;
 };
 
 type ClosedTab = { url: string; title: string; index: number };
@@ -151,7 +153,7 @@ export const useTabs = create<TabsStore>()((set, get) => ({
       get().patch(id, { url, loading: false, reader: false });
       return;
     }
-    get().patch(id, { url, loading: true, reader: false, title: tab.url === url ? tab.title : '' });
+    get().patch(id, { url, loading: true, reader: false, asleep: false, title: tab.url === url ? tab.title : '' });
     // La webview n'existe qu'une fois tab_open réussi : en cas d'échec on revient à « pas de webview »
     // pour que l'essai suivant la recrée, et l'erreur s'affiche au lieu d'un onglet muet.
     const open = () => {
@@ -221,6 +223,17 @@ function wake(id: string) {
   if (tab && !tab.native) useTabs.getState().load(id, tab.url);
 }
 wake(initial.activeId);
+
+/** Libère la webview d'un onglet en arrière-plan ; il se rechargera à sa prochaine activation. */
+export function sleepTab(id: string) {
+  const { tabs, activeId, patch } = useTabs.getState();
+  const tab = tabs.find((t) => t.id === id);
+  const active = tabs.find((t) => t.id === activeId);
+  if (!tab?.native || tab.isPrivate || id === activeId || active?.splitWith === id || isInternal(tab.url)) return;
+  void native.tabs.close(id);
+  patch(id, { native: false, loading: false, asleep: true, color: null });
+  lazy.add(id);
+}
 useTabs.subscribe((s, prev) => {
   if (s.activeId !== prev.activeId) {
     wake(s.activeId);

@@ -77,6 +77,8 @@ export type Settings = {
   ambient: boolean;
   cloudSync: boolean;
   restoreTabs: boolean;
+  /** Minutes d'inactivité avant de mettre un onglet en veille (0 : jamais). */
+  sleepAfter: number;
   readerDark: boolean;
   labs: { splitView: boolean };
   onboarded: boolean;
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ambient: true,
   cloudSync: true,
   restoreTabs: true,
+  sleepAfter: 30,
   readerDark: true,
   labs: { splitView: false },
   onboarded: false,

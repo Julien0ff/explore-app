@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { isTauri, native } from '../native';
 import { useLibrary } from '../store/library';
 import { ACCENTS, DEFAULT_SHORTCUTS, useSettings, useT, type Accent, type ActionId, type TabPosition } from '../store/settings';
+import { useUpdate, type UpdatePhase } from '../store/update';
 import { useUi } from '../store/ui';
 import { useShield } from '../hooks/useShield';
 import { ACTION_LABELS } from '../lib/actions';
@@ -159,6 +160,18 @@ export default function SettingsPage({ section: initial }: { section: string | n
             </Row>
             <Row label={t('Rouvrir les onglets au démarrage', 'Reopen tabs on startup')} hint={t('Les onglets privés ne sont jamais conservés.', 'Private tabs are never kept.')}>
               <Switch checked={s.restoreTabs} onChange={(restoreTabs) => s.set({ restoreTabs })} label={t('Rouvrir les onglets', 'Reopen tabs')} />
+            </Row>
+            <Row
+              label={t('Mettre en veille les onglets inactifs', 'Put idle tabs to sleep')}
+              hint={t('Libère la mémoire des onglets inutilisés ; ils se rechargent quand vous y revenez. Jamais ceux qui jouent du son.', 'Frees the memory of unused tabs; they reload when you come back. Never tabs playing sound.')}
+            >
+              <select className="field h-8 w-auto" value={s.sleepAfter} onChange={(e) => s.set({ sleepAfter: Number(e.target.value) })}>
+                {[0, 10, 30, 60, 240].map((m) => (
+                  <option key={m} value={m}>
+                    {m === 0 ? t('Jamais', 'Never') : m < 60 ? `${m} min` : `${m / 60} h`}
+                  </option>
+                ))}
+              </select>
             </Row>
             <Row label={t('Mode lecture sombre', 'Dark reader view')}>
               <Switch checked={s.readerDark} onChange={(readerDark) => s.set({ readerDark })} label={t('Mode lecture sombre', 'Dark reader view')} />
@@ -395,47 +408,18 @@ function Account() {
   );
 }
 
-type UpdateState = { phase: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; version?: string; progress?: number; error?: string };
-
 function About() {
   const t = useT();
   const notify = useUi((x) => x.notify);
   const [version, setVersion] = useState('');
-  const [update, setUpdate] = useState<UpdateState>({ phase: 'idle' });
+  const update = useUpdate();
   const [feedback, setFeedback] = useState('');
   const [sending, setSending] = useState(false);
   useEffect(() => void native.version().then(setVersion), []);
+  const check = () => void update.check();
+  const install = () => void update.install();
 
-  const check = async () => {
-    setUpdate({ phase: 'checking' });
-    try {
-      const { check } = await import('@tauri-apps/plugin-updater');
-      const found = await check();
-      if (!found) return setUpdate({ phase: 'none' });
-      setUpdate({ phase: 'available', version: found.version });
-      return found;
-    } catch (e) {
-      setUpdate({ phase: 'error', error: String(e) });
-    }
-  };
-
-  const install = async () => {
-    const found = await check();
-    if (!found) return;
-    let total = 0;
-    let done = 0;
-    setUpdate({ phase: 'downloading', version: found.version, progress: 0 });
-    await found.downloadAndInstall((ev) => {
-      if (ev.event === 'Started') total = ev.data.contentLength ?? 0;
-      if (ev.event === 'Progress') {
-        done += ev.data.chunkLength;
-        setUpdate({ phase: 'downloading', version: found.version, progress: total ? done / total : 0 });
-      }
-    });
-    setUpdate({ phase: 'ready', version: found.version });
-  };
-
-  const status: Record<UpdateState['phase'], string> = {
+  const status: Record<UpdatePhase, string> = {
     idle: '',
     checking: t('Recherche de mises à jour…', 'Checking for updates…'),
     none: t('Explore est à jour.', 'Explore is up to date.'),
@@ -453,13 +437,7 @@ function About() {
             {t('Installer', 'Install')}
           </button>
         ) : update.phase === 'ready' ? (
-          <button
-            className="btn-primary"
-            onClick={async () => {
-              const { relaunch } = await import('@tauri-apps/plugin-process');
-              await relaunch();
-            }}
-          >
+          <button className="btn-primary" onClick={() => void update.restart()}>
             {t('Redémarrer', 'Restart')}
           </button>
         ) : (

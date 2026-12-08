@@ -134,6 +134,7 @@ export function TabColumn({ collapsed }: { collapsed: boolean }) {
             <div
               role="tab"
               aria-selected={active}
+              data-asleep={tab.asleep ? '' : undefined}
               tabIndex={active ? 0 : -1}
               title={tab.url}
               onMouseDown={(e) => e.button === 0 && activate(tab.id)}
@@ -191,6 +192,7 @@ export function TabStrip() {
             key={tab.id}
             role="tab"
             aria-selected={active}
+            data-asleep={tab.asleep ? '' : undefined}
             title={title(tab)}
             onMouseDown={(e) => e.button === 0 && activate(tab.id)}
             onAuxClick={(e) => e.button === 1 && close(tab.id)}
