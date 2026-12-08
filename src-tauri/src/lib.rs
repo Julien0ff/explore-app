@@ -1,4 +1,5 @@
 mod capture;
+mod default_browser;
 mod presence;
 mod proxy;
 mod script;
