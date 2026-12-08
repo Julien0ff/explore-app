@@ -21,6 +21,7 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.view.animation.PathInterpolator
 import androidx.annotation.RequiresApi
 import android.webkit.CookieManager
@@ -116,13 +117,28 @@ private const val NIGHT = "#0d1426"
 private const val BLUR_RADIUS = 18f
 private const val BLUR_FEATHER = 22f
 private const val BLUR_MS = 240L
+/** Au plus tard, l'écran de lancement d'Android laisse la place (si l'interface ne s'est pas annoncée). */
+private const val SPLASH_MAX_MS = 10000L
 /** Espace entre le bas du site et l'îlot (px CSS). */
 private const val ISLAND_GAP = 8f
 /** Après un changement de hauteur du site, ses défilements (recalage du bas de page) ne comptent pas. */
 private const val RESIZE_QUIET_MS = 400L
 
 /** Un onglet : sa WebView, dans un cadre « tirer pour recharger ». */
-private class Site(val id: String, val view: WebView, val frame: SwipeRefreshLayout, val incognito: Boolean)
+private class Site(val id: String, val view: WebView, val frame: SwipeRefreshLayout, val incognito: Boolean) {
+  /** La page a une barre fixée en bas (navigation de YouTube, Instagram…) : l'îlot ne doit pas la couvrir. */
+  var bottomBar = false
+}
+
+/**
+ * Barre fixée en bas de la page ? Les éléments sous trois points du bas de l'écran, et leurs parents :
+ * un élément fixe (ou collant) posé sur le bas, assez large et pas trop haut. Peu coûteux (pas de parcours de la page).
+ */
+private const val BOTTOM_BAR_JS = """(function(){var h=innerHeight,w=innerWidth,hit=false;
+[0.15,0.5,0.85].forEach(function(f){if(hit)return;var els=document.elementsFromPoint(w*f,h-6);
+for(var i=0;i<els.length&&!hit;i++){for(var e=els[i];e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){
+var p=getComputedStyle(e).position;if(p==='fixed'||p==='sticky'){var r=e.getBoundingClientRect();
+if(r.bottom>=h-4&&r.height<h*0.3&&r.width>w*0.6)hit=true;break;}}}});return hit;})()"""
 
 /**
  * Explore mobile : chaque onglet est une WebView du système, dans un calque placé sous la vue
@@ -158,6 +174,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   /** Place gardée sous les sites (px) : celle de l'îlot ; 0 avec la pastille (le site prend tout l'écran). */
   private var siteBottom = 0
   private var quietUntil = 0L
+  /** Copie de l'écran de lancement d'Android, au-dessus de tout jusqu'à ce que l'interface soit prête. */
+  private var cover: View? = null
 
   override fun load(webView: WebView) {
     ui = webView
@@ -180,6 +198,20 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
     root.addView(sites, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     ui.setBackgroundColor(Color.TRANSPARENT)
+
+    // L'écran de lancement d'Android part dès la première image : on le prolonge à l'identique (fond
+    // bleu nuit, icône de 160 dp au centre) jusqu'à ce que l'interface soit prête, puis il s'efface en
+    // fondu. Pas de fond vide, de page blanche ni d'interface à moitié dessinée entre les deux.
+    cover = FrameLayout(activity).also { frame ->
+      frame.setBackgroundColor(Color.parseColor(NIGHT))
+      frame.isClickable = true
+      val icon = ImageView(activity)
+      icon.setImageDrawable(activity.packageManager.getApplicationIcon(activity.applicationInfo))
+      val size = (160 * density).toInt()
+      frame.addView(icon, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+      root.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+    root.postDelayed({ markReady() }, SPLASH_MAX_MS)
     applyChrome(Color.parseColor(NIGHT), false)
 
     ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -229,6 +261,21 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
         if (!fromUi) trigger("back", JSObject())
         false
       }
+    }
+  }
+
+  private fun markReady() {
+    val view = cover ?: return
+    cover = null
+    view.animate().alpha(0f).setDuration(220).withEndAction { root.removeView(view) }.start()
+  }
+
+  /** L'interface est affichée : l'écran de lancement d'Android s'efface. */
+  @Command
+  fun ready(invoke: Invoke) {
+    activity.runOnUiThread {
+      markReady()
+      invoke.resolve()
     }
   }
 
@@ -296,15 +343,19 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /** La page affichée a une barre fixée en bas (voir BOTTOM_BAR_JS). */
+  private val activeBottomBar get() = active?.let { tabs[it] }?.bottomBar == true
+
   /**
-   * Bas des sites : avec l'îlot, le site s'arrête au-dessus (ses barres fixées en bas restent touchables,
-   * comme avec la barre de Chrome) ; avec la pastille ou sous un panneau (flouté), il prend tout l'écran.
-   * Pages internes : inchangé (le site est caché).
+   * Bas des sites : l'îlot flotte au-dessus du site, flouté dessous. Seule exception : une page avec
+   * une barre fixée en bas (YouTube…) s'arrête au-dessus de l'îlot, pour que la barre reste touchable.
+   * Avec la pastille ou sous un panneau, le site prend tout l'écran. Pages internes : inchangé.
    */
   private fun placeSites(l: UiLayout) {
     val bottom = when {
       l.mode == "full" -> 0
       l.mode == "overlay" && l.anchor == "bottom-right" -> 0
+      l.mode == "overlay" && !activeBottomBar -> 0
       l.mode == "overlay" -> overlayRect(l)?.let { (root.height - it.top + ISLAND_GAP * density).toInt() } ?: 0
       else -> return
     }
@@ -329,10 +380,13 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       "full" -> RectF(-f, -f, w + f, h + f)
       "overlay" -> overlayRect(l)?.let { r ->
         if (l.anchor == "bottom-right") r
-        else {
-          // Le fondu s'arrête au bord du site : rien n'y est flouté (ses barres du bas restent lisibles).
-          // La zone sert de point de départ quand l'îlot se rétracte : le site, qui reprend alors tout
-          // l'écran, apparaît flouté sous l'îlot, puis le flou se resserre autour de la pastille.
+        else if (!activeBottomBar) {
+          // Le site passe sous l'îlot : flouté sous lui, avec un fondu juste au-dessus.
+          RectF(-f, r.top, w + f, h + f)
+        } else {
+          // Site arrêté au-dessus de l'îlot : le fondu s'arrête à son bord (sa barre reste lisible).
+          // La zone sert de départ quand l'îlot se rétracte : le site reprend tout l'écran, flouté
+          // sous l'îlot, puis le flou se resserre autour de la pastille.
           val edge = r.top - ISLAND_GAP * density
           RectF(-f, edge + f, w + f, h + f)
         }
@@ -391,7 +445,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
    */
   private fun settleGlass(target: UiLayout, zone: RectF) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    if (target.mode == "overlay" && target.anchor != "bottom-right") sites.setRenderEffect(null) else paintGlass(zone)
+    if (target.mode == "overlay" && target.anchor != "bottom-right" && activeBottomBar) sites.setRenderEffect(null) else paintGlass(zone)
   }
 
   /** Le calque des sites, flouté dans la zone (bords fondus), net ailleurs. */
@@ -496,6 +550,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       // Retenu même si la page n'existe pas encore : elle apparaîtra à sa création (open arrive après).
       active = args.id
       for ((key, site) in tabs) site.frame.visibility = if (key == active) View.VISIBLE else View.GONE
+      glassTarget?.let { setGlass(it, animate = false) }
       invoke.resolve()
     }
   }
@@ -555,6 +610,19 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       }
       invoke.resolve(JSObject().put("data", data ?: JSONObject.NULL))
     }
+  }
+
+  /** Regarde (après ces délais) si la page a une barre fixée en bas, et replace le site s'il le faut. */
+  private fun checkBottomBar(id: String, vararg delays: Long) {
+    for (delay in delays) root.postDelayed({
+      val site = tabs[id] ?: return@postDelayed
+      site.view.evaluateJavascript(BOTTOM_BAR_JS) { result ->
+        val bar = result == "true"
+        if (bar == site.bottomBar) return@evaluateJavascript
+        site.bottomBar = bar
+        if (id == active) glassTarget?.let { setGlass(it, animate = false) }
+      }
+    }, delay)
   }
 
   private fun destroy(site: Site) {
@@ -645,10 +713,12 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       override fun onPageFinished(v: WebView, url: String) {
         frame.isRefreshing = false
         trigger("loaded", JSObject().put("id", id).put("url", url))
+        checkBottomBar(id, 0L, 1200L)
       }
 
       override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) {
         trigger("url", JSObject().put("id", id).put("url", url))
+        checkBottomBar(id, 600L)
       }
     }
     view.webChromeClient = object : WebChromeClient() {

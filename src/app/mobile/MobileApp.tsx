@@ -59,10 +59,13 @@ export function MobileApp() {
     setPanel(null);
   }, [bar]);
 
+  // Dès que l'interface est affichée (îlot visible), les écrans de lancement (Android, puis le nôtre) s'effacent.
+  const shown = view.visible;
   useEffect(() => {
-    // L'écran de lancement s'efface ; l'interface (plein écran au départ) prend la place voulue.
+    if (!shown) return;
     (window as { __hideSplash?: () => void }).__hideSplash?.();
-  }, []);
+    void tabsMobile.ready();
+  }, [shown]);
 
   useEffect(() => bar.setPage(page), [bar, page]);
 

@@ -72,6 +72,8 @@ export const tabsMobile = {
   back: () => call<{ handled: boolean } | undefined>(plugin('back'), { fromUi: true }).then((r) => r?.handled ?? false),
   /** Zone où les sites sont floutés, sous l'interface (Android 12 et plus). */
   glass: (zone: UiLayout) => call<void>(plugin('glass'), zone),
+  /** L'interface est affichée : l'écran de lancement d'Android peut s'effacer. */
+  ready: () => call<void>(plugin('ready'), {}),
   /** Passe l'app en arrière-plan (retour Android sans rien à fermer). */
   minimize: () => call<void>(plugin('minimize'), {}),
   async on<K extends keyof TabEvents>(event: K, cb: (payload: TabEvents[K]) => void): Promise<() => void> {

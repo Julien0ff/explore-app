@@ -16,6 +16,7 @@ permissions = [
   "allow-minimize",
   "allow-back",
   "allow-glass",
+  "allow-ready",
   "allow-register-listener",
   "allow-remove-listener",
 ]

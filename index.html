@@ -12,6 +12,8 @@
         var light = ['papier', 'givre'].indexOf(s.themeId) >= 0 || s.mode === 'light' || (s.mode === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
         if (light && ['abysse', 'graphite', 'foret', 'charbon'].indexOf(s.themeId) < 0) document.documentElement.dataset.mode = 'light';
       } catch (e) {}
+      // Téléphone : l'écran de lancement est natif (celui d'Android, prolongé par le plugin explore-tabs).
+      if (/Android|iPhone|iPad/.test(navigator.userAgent)) document.documentElement.classList.add('m-boot');
     </script>
     <style>
       /* Écran de lancement : affiché avant que l'interface soit chargée. */
@@ -35,6 +37,8 @@
       @media (prefers-reduced-motion: reduce) {
         #splash .ring, #splash .needle, #splash .word { animation: none; stroke-dashoffset: 0; transform: none; opacity: 1; }
       }
+      /* Téléphone : l'écran de lancement est natif (plugin explore-tabs), celui-ci ne sert pas. */
+      .m-boot #splash { display: none; }
     </style>
   </head>
   <body>
@@ -59,7 +63,8 @@
       window.__hideSplash = function () {
         var el = document.getElementById('splash');
         if (!el || el.classList.contains('out')) return;
-        var wait = Math.max(0, 950 - performance.now());
+        // Sur téléphone rien ne s'anime : on s'efface dès que l'interface est prête.
+        var wait = document.documentElement.classList.contains('m-boot') ? 0 : Math.max(0, 950 - performance.now());
         setTimeout(function () {
           el.classList.add('out');
           setTimeout(function () { el.remove(); window.dispatchEvent(new Event('explore:splash-gone')); }, 280);

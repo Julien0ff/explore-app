@@ -17,6 +17,7 @@ Onglets mobiles : pages des sites, place de l'interface, barres système, évèn
 - `allow-minimize`
 - `allow-back`
 - `allow-glass`
+- `allow-ready`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -285,6 +286,32 @@ Enables the open command without any pre-configured scope.
 <td>
 
 Denies the open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-ready`
+
+</td>
+<td>
+
+Enables the ready command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-ready`
+
+</td>
+<td>
+
+Denies the ready command without any pre-configured scope.
 
 </td>
 </tr>
