@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "explore"
-version = "2.1.2"
+version = "2.2.0"
 dependencies = [
  "base64 0.22.1",
  "block2",
