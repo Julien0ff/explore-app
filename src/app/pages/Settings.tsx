@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { isTauri, native } from '../native';
+import { isTauri, native, type DefaultBrowserStatus } from '../native';
 import { useLibrary } from '../store/library';
 import { ACCENTS, DEFAULT_SHORTCUTS, useSettings, useT, type Accent, type ActionId, type TabPosition } from '../store/settings';
 import { useUpdate, type UpdatePhase } from '../store/update';
@@ -25,6 +25,41 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </div>
       <div className="shrink-0">{children}</div>
     </div>
+  );
+}
+
+/** Navigateur par défaut : état relu au retour des réglages système (la fenêtre reprend le focus). */
+function DefaultBrowserRow() {
+  const t = useT();
+  const [status, setStatus] = useState<DefaultBrowserStatus | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const read = () => void native.defaultBrowser.status().then((s) => alive && setStatus(s));
+    read();
+    window.addEventListener('focus', read);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', read);
+    };
+  }, []);
+
+  if (!status?.supported) return null;
+  const makeDefault = () =>
+    native.defaultBrowser.set().then(
+      () => native.defaultBrowser.status().then(setStatus),
+      (e) => useUi.getState().notify(e instanceof Error ? e.message : String(e)),
+    );
+  return (
+    <Row label={t('Navigateur par défaut', 'Default browser')} hint={t('Les liens ouverts depuis les autres applications s’ouvriront dans Explore.', 'Links opened from other apps will open in Explore.')}>
+      {status.isDefault ? (
+        <span className="text-muted">✓ {t('Explore est votre navigateur par défaut', 'Explore is your default browser')}</span>
+      ) : (
+        <button className="btn" onClick={() => void makeDefault()}>
+          {t('Définir par défaut', 'Make default')}
+        </button>
+      )}
+    </Row>
   );
 }
 
@@ -158,6 +193,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 options={(Object.keys(SEARCH_ENGINES) as SearchEngine[]).map((e) => [e, SEARCH_ENGINES[e].name])}
               />
             </Row>
+            <DefaultBrowserRow />
             <Row label={t('Rouvrir les onglets au démarrage', 'Reopen tabs on startup')} hint={t('Les onglets privés ne sont jamais conservés.', 'Private tabs are never kept.')}>
               <Switch checked={s.restoreTabs} onChange={(restoreTabs) => s.set({ restoreTabs })} label={t('Rouvrir les onglets', 'Reopen tabs')} />
             </Row>

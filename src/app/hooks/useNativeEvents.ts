@@ -78,7 +78,7 @@ export function useNativeEvents() {
 
     function openLink(url: string) {
       if (url.startsWith('explore://auth')) void handleAuth(url);
-      else if (/^https?:/.test(url)) tabs().open(url);
+      else if (/^(https?|file):/.test(url)) tabs().open(url);
     }
 
     async function handleAuth(href: string) {

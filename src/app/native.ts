@@ -23,6 +23,7 @@ export type TabAction =
 
 export type ShieldInfo = { enabled: boolean; blocked: number; list_size: number; user_domains: string[] };
 export type Answer = { heading: string; text: string; source: string; url: string; image: string | null };
+export type DefaultBrowserStatus = { supported: boolean; isDefault: boolean };
 export type Weather = { city: string; temperature: number; code: number };
 
 export const native = {
@@ -64,6 +65,11 @@ export const native = {
   feedback: (message: string) => call<void>('feedback_send', { message }),
   /** Liens explore:// reçus au lancement, avant que l'interface écoute. */
   pendingLinks: () => call<string[]>('take_deep_links', undefined, []),
+  defaultBrowser: {
+    status: () => call<DefaultBrowserStatus>('default_browser_status', undefined, { supported: false, isDefault: false }),
+    /** Déclare Explore comme navigateur ; le système demande ensuite à l'utilisateur de confirmer. */
+    set: () => call<void>('default_browser_set'),
+  },
   presence: (enabled: boolean) => call<void>('presence_set', { enabled }),
   importBookmarks: () => call<string | null>('import_bookmarks_file', undefined, null),
 
