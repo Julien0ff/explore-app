@@ -128,7 +128,8 @@ async fn preview(webview: &Webview) -> Result<Vec<u8>, String> {
 
     let (tx, rx) = oneshot::channel::<Result<Vec<u8>, String>>();
     let tx = std::sync::Arc::new(parking_lot::Mutex::new(Some(tx)));
-    let send = |tx: &parking_lot::Mutex<Option<oneshot::Sender<Result<Vec<u8>, String>>>>, r| {
+    type Slot = parking_lot::Mutex<Option<oneshot::Sender<Result<Vec<u8>, String>>>>;
+    let send = |tx: &Slot, r| {
         if let Some(tx) = tx.lock().take() {
             let _ = tx.send(r);
         }
