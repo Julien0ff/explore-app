@@ -1,0 +1,199 @@
+<!doctype html>
+<!-- Visuels d'Explore mobile. Rendus en PNG par scripts/promo-render.mjs (une planche par ?p=). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: 'Schibsted'; src: url('../../website/fonts/schibsted-grotesk.woff2') format('woff2'); font-weight: 400 900; }
+  @font-face { font-family: 'Serif'; src: url('fonts/InstrumentSerif-Italic.ttf'); font-style: italic; }
+  @font-face { font-family: 'Mono'; src: url('fonts/GeistMono-Regular.ttf'); }
+
+  :root {
+    --night: #0a1122;
+    --deep: #070c19;
+    --fg: #e6ebf5;
+    --muted: #8e9cb9;
+    --faint: #56637f;
+    --blue: #5b95ff;
+    --line: rgb(140 170 230 / 0.09);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #000; }
+  .board {
+    position: relative;
+    overflow: hidden;
+    color: var(--fg);
+    font-family: 'Schibsted', sans-serif;
+    background:
+      radial-gradient(120% 70% at 18% 0%, #16264a 0%, transparent 55%),
+      radial-gradient(90% 60% at 100% 100%, #0f1d3d 0%, transparent 60%),
+      var(--night);
+  }
+  .grat { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .grat * { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+  .mono { font-family: 'Mono', monospace; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .mono b { color: var(--fg); font-weight: 400; }
+  .serif { font-family: 'Serif', serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+
+  .brand { display: flex; align-items: center; gap: 16px; font-weight: 640; font-size: 34px; letter-spacing: -0.03em; }
+  .brand svg { width: 52px; height: 52px; }
+
+  /* Téléphone : une vraie capture, cadre sobre, lumière douce. */
+  .phone {
+    position: absolute;
+    border-radius: 13.5% / 6.1%;
+    width: var(--w);
+    padding: calc(var(--w) * 0.028);
+    background: linear-gradient(160deg, #1c2640, #070b16 60%);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.07),
+      inset 0 0 0 1px rgb(255 255 255 / 0.05),
+      0 50px 120px rgb(0 0 0 / 0.55),
+      0 0 160px rgb(63 127 245 / 0.14);
+  }
+  .phone img { display: block; width: 100%; height: auto; border-radius: 11.5% / 5.2%; }
+
+  /* Repères : un point, un trait, une légende. */
+  .mark { position: absolute; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+  .mark i { display: block; height: 1px; background: rgb(154 167 194 / 0.55); }
+  .mark .dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--blue); background: var(--night); box-shadow: 0 0 0 4px rgb(91 149 255 / 0.12); flex: none; }
+  .mark.left { flex-direction: row-reverse; }
+
+  .foot { position: absolute; display: flex; justify-content: space-between; align-items: baseline; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="logo" viewBox="0 0 64 64">
+      <path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#c9d6ee" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/>
+      <path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+      <path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#7486a8"/>
+      <path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5d6f92"/>
+      <circle cx="32" cy="32" r="1.9" fill="#0d1630"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- 1 · Story 1080×1920 -->
+<section class="board" id="p1" style="width:1080px;height:1920px">
+  <svg class="grat" viewBox="0 0 1080 1920" preserveAspectRatio="none">
+    <ellipse cx="540" cy="1500" rx="900" ry="900"/><ellipse cx="540" cy="1500" rx="640" ry="900"/>
+    <ellipse cx="540" cy="1500" rx="360" ry="900"/><ellipse cx="540" cy="1500" rx="110" ry="900"/>
+    <ellipse cx="540" cy="1500" rx="1100" ry="300"/><ellipse cx="540" cy="1500" rx="1100" ry="620"/>
+    <line x1="540" y1="560" x2="540" y2="1920"/>
+  </svg>
+  <div style="position:absolute;left:84px;right:84px;top:92px;display:flex;justify-content:space-between;align-items:center">
+    <div class="brand"><svg><use href="#logo"/></svg>Explore</div>
+    <div class="mono">Android · <b>12+</b></div>
+  </div>
+  <h1 style="position:absolute;left:84px;top:250px;font-size:138px;line-height:0.95;font-weight:560;letter-spacing:-0.05em">
+    Le web,<br /><span class="serif" style="font-size:152px;color:#cddcff">sous verre.</span>
+  </h1>
+  <p class="mono" style="position:absolute;left:88px;top:600px;max-width:520px;line-height:1.7;letter-spacing:0.1em">
+    L’îlot se fait pastille<br />quand vous lisez.
+  </p>
+  <div class="phone" style="left:300px;top:700px;--w:480px"><img src="captures/site-pastille.png" alt="" /></div>
+  <div class="mark" style="left:768px;top:1637px"><span class="dot"></span><i style="width:56px"></i><span class="mono" style="line-height:1.6"><b>Pastille</b><br />flou natif</span></div>
+  <div class="mark left" style="right:768px;top:1130px"><span class="dot"></span><i style="width:56px"></i><span class="mono" style="line-height:1.6"><b>Le site</b><br />plein écran</span></div>
+  <div class="foot mono" style="left:84px;right:84px;bottom:70px"><span>Prototype mobile</span><span><b>explore.thefoxy.me</b></span></div>
+</section>
+
+<!-- 2 · Post 1080×1350 : la rétractation, en planche -->
+<section class="board" id="p2" style="width:1080px;height:1350px">
+  <svg class="grat" viewBox="0 0 1080 1350" preserveAspectRatio="none">
+    <line x1="120" y1="430" x2="120" y2="1170"/><line x1="960" y1="430" x2="960" y2="1170"/>
+    <ellipse cx="540" cy="800" rx="700" ry="700"/><ellipse cx="540" cy="800" rx="420" ry="700"/>
+  </svg>
+  <div style="position:absolute;left:84px;right:84px;top:84px;display:flex;justify-content:space-between;align-items:center">
+    <div class="brand" style="font-size:28px"><svg style="width:42px;height:42px"><use href="#logo"/></svg>Explore</div>
+    <div class="mono">Planche <b>02</b> — îlot</div>
+  </div>
+  <h1 style="position:absolute;left:84px;top:200px;font-size:84px;line-height:1;font-weight:560;letter-spacing:-0.045em">
+    Il s’efface<br /><span class="serif" style="font-size:94px;color:#cddcff">quand vous lisez.</span>
+  </h1>
+  <div id="seq" style="position:absolute;left:120px;right:120px;top:470px"></div>
+  <div class="foot mono" style="left:84px;right:84px;bottom:72px"><span>220 ms · Android 12+</span><span><b>explore.thefoxy.me</b></span></div>
+</section>
+
+<!-- 3 · Bannière 1500×500 -->
+<section class="board" id="p3" style="width:1500px;height:500px">
+  <svg class="grat" viewBox="0 0 1500 500" preserveAspectRatio="none">
+    <ellipse cx="1120" cy="520" rx="700" ry="420"/><ellipse cx="1120" cy="520" rx="440" ry="420"/><ellipse cx="1120" cy="520" rx="180" ry="420"/>
+    <ellipse cx="1120" cy="520" rx="900" ry="160"/>
+  </svg>
+  <div class="brand" style="position:absolute;left:80px;top:72px"><svg><use href="#logo"/></svg>Explore</div>
+  <h1 style="position:absolute;left:80px;top:178px;font-size:72px;line-height:1;font-weight:560;letter-spacing:-0.045em">
+    Le navigateur léger,<br /><span class="serif" style="font-size:80px;color:#cddcff">dans la poche.</span>
+  </h1>
+  <p class="mono" style="position:absolute;left:84px;bottom:58px">Android · iPhone bientôt · <b>explore.thefoxy.me</b></p>
+  <div class="phone" style="left:856px;top:52px;--w:178px"><img src="captures/accueil.png" alt="" /></div>
+  <div class="phone" style="left:1058px;top:28px;--w:200px;z-index:2"><img src="captures/site-pastille.png" alt="" /></div>
+  <div class="phone" style="left:1282px;top:52px;--w:178px"><img src="captures/onglets.png" alt="" /></div>
+</section>
+
+<!-- 4 · Paysage 1920×1080 -->
+<section class="board" id="p4" style="width:1920px;height:1080px">
+  <svg class="grat" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+    <ellipse cx="1340" cy="1150" rx="1100" ry="900"/><ellipse cx="1340" cy="1150" rx="700" ry="900"/>
+    <ellipse cx="1340" cy="1150" rx="300" ry="900"/><ellipse cx="1340" cy="1150" rx="1400" ry="420"/>
+  </svg>
+  <div class="brand" style="position:absolute;left:120px;top:110px"><svg><use href="#logo"/></svg>Explore</div>
+  <h1 style="position:absolute;left:120px;top:250px;font-size:112px;line-height:0.98;font-weight:560;letter-spacing:-0.05em">
+    Vos onglets,<br /><span class="serif" style="font-size:124px;color:#cddcff">en cartes.</span>
+  </h1>
+  <ol id="list" class="mono" style="position:absolute;left:124px;top:600px;list-style:none;padding:0;display:grid;gap:26px"></ol>
+  <div class="foot mono" style="left:120px;right:120px;bottom:80px"><span>Prototype mobile · Android 12+</span><span><b>explore.thefoxy.me</b></span></div>
+  <div class="phone" style="left:1060px;top:120px;--w:360px"><img src="captures/onglets.png" alt="" /></div>
+  <div class="phone" style="left:1470px;top:200px;--w:330px"><img src="captures/menu.png" alt="" /></div>
+</section>
+
+<script>
+  // Une planche par rendu : ?p=1…4 (les autres sont masquées).
+  const only = new URLSearchParams(location.search).get('p');
+  if (only) document.querySelectorAll('section.board').forEach((b) => b.id !== `p${only}` && b.remove());
+  // Planche 02 : l'îlot se rétracte en cinq relevés, à intervalles exacts (même courbe que l'app).
+  const seq = document.getElementById('seq');
+  if (seq) {
+  const W = 760, H = 104, PILL = 330, PH = 70;
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  [0, 0.25, 0.5, 0.75, 1].forEach((t, i) => {
+    const k = ease(t);
+    const w = W + (PILL - W) * k, h = H + (PH - H) * k;
+    const row = document.createElement('div');
+    row.style.cssText = `position:relative;height:${H}px;margin-bottom:28px`;
+    const shape = document.createElement('div');
+    shape.style.cssText = `position:absolute;right:0;top:${(H - h) / 2}px;width:${w}px;height:${h}px;border-radius:${28 + (h / 2 - 28) * k}px;
+      background:rgb(24 35 61 / ${0.92 - 0.1 * k});box-shadow:inset 0 0 0 1px rgb(230 235 245 / 0.1),0 18px 50px rgb(0 0 0 / 0.35);
+      display:flex;align-items:center;justify-content:center;gap:18px;color:#e6ebf5;font-size:26px;letter-spacing:-0.01em;opacity:${1 - 0.25 * Math.sin(Math.PI * t)}`;
+    if (i === 0)
+      shape.innerHTML = '<span style="position:absolute;left:34px;font-size:34px">←</span><span style="display:flex;align-items:center;gap:10px"><svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="#9aa7c2" stroke-width="2"><rect x="2" y="9" width="14" height="10" rx="2"/><path d="M5 9V6a4 4 0 0 1 8 0v3"/></svg>fr.wikipedia.org</span><span style="position:absolute;right:96px;border:2px solid #9aa7c2;border-radius:8px;padding:0 8px;font-size:20px">1</span><span style="position:absolute;right:38px;font-size:30px">⋮</span>';
+    if (i === 4)
+      shape.innerHTML = '<span style="width:12px;height:12px;border-radius:50%;background:#5b95ff"></span><span style="font-size:22px">fr.wikipedia.org</span><span style="border:2px solid #9aa7c2;border-radius:7px;padding:0 7px;font-size:17px">1</span>';
+    const label = document.createElement('span');
+    label.className = 'mono';
+    label.style.cssText = 'position:absolute;left:-2px;top:50%;transform:translateY(-50%)';
+    label.innerHTML = `<b>0${i + 1}</b>`;
+    row.append(shape, label);
+    seq.append(row);
+  });
+  // Ticks de temps sous la séquence.
+  const ticks = document.createElement('div');
+  ticks.className = 'mono';
+  ticks.style.cssText = 'display:flex;justify-content:space-between;padding-left:80px;margin-top:6px';
+  ticks.innerHTML = ['0', '55', '110', '165', '220 ms'].map((x) => `<span>${x}</span>`).join('');
+  seq.append(ticks);
+  }
+
+  const list = document.getElementById('list');
+  if (list)
+  [['01', 'Îlot qui devient pastille'], ['02', 'Flou natif sous le verre'], ['03', 'Onglets privés à part'], ['04', 'Les thèmes du PC']].forEach(([n, x]) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<b style="color:#5b95ff">${n}</b>&nbsp;&nbsp;&nbsp;${x}`;
+    list.append(li);
+  });
+</script>
+</body>
+</html>
