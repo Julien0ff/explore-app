@@ -21,18 +21,24 @@ static VQD: LazyLock<regex_lite::Regex> =
     LazyLock::new(|| regex_lite::Regex::new(r#"vqd=["']?([^"'&]+)"#).expect("regex"));
 
 /// Un résultat web, tel qu'Explore l'affiche.
-#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 pub struct WebResult {
     pub title: String,
     pub url: String,
     pub snippet: String,
 }
 
-/// Recherche web d'Explore : plusieurs index interrogés en même temps, résultats fusionnés et classés
-/// par Explore (un site trouvé par plusieurs sources remonte). Échec seulement si aucun index ne répond.
+/// Serveur de recherche d'Explore (index de Brave Search, clé gardée côté serveur).
+const EXPLORE_SEARCH: &str = "https://explore.thefoxy.me/api/search";
+
+/// Recherche web d'Explore : le serveur d'Explore d'abord ; s'il ne répond pas (quota, panne), plusieurs
+/// index interrogés en même temps, résultats fusionnés et classés par Explore. Échec si rien ne répond.
 #[tauri::command]
 pub async fn search_web(query: String, region: Option<String>) -> Option<Vec<WebResult>> {
     let region = region.unwrap_or_else(|| "fr-fr".into());
+    if let Some(found) = explore_web(&query, &region).await {
+        return Some(found);
+    }
     let (bing, ddg, wiki) = tokio::join!(bing_web(&query, &region), ddg_web(&query, &region), wikipedia_web(&query, &region));
     let bing = bing.and_then(|l| trusted(l, &query));
     let ddg = ddg.and_then(|l| trusted(l, &query));
@@ -77,6 +83,21 @@ fn trusted(list: Vec<WebResult>, query: &str) -> Option<Vec<WebResult>> {
         })
         .count();
     (on_topic * 2 >= list.len()).then_some(list)
+}
+
+async fn explore_web(query: &str, region: &str) -> Option<Vec<WebResult>> {
+    let (lang, _) = locale(region);
+    let res = HTTP
+        .get(EXPLORE_SEARCH)
+        .query(&[("q", query), ("lang", lang)])
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    res.json().await.ok()
 }
 
 /// « fr-fr » → (« fr », « FR ») ; « us-en » → (« en », « US »).

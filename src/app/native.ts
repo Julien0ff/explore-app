@@ -77,6 +77,8 @@ export const native = {
   },
   weather: () => call<Weather | null>('weather', undefined, null),
   feedback: (message: string) => call<void>('feedback_send', { message }),
+  /** Version plus récente publiée sur GitHub, avec l'adresse de son fichier (« _android.apk »), ou null. */
+  latestRelease: (suffix: string) => call<{ version: string; url: string } | null>('latest_release', { suffix }, null),
   /** Liens explore:// reçus au lancement, avant que l'interface écoute. */
   pendingLinks: () => call<string[]>('take_deep_links', undefined, []),
   defaultBrowser: {

@@ -38,6 +38,8 @@ export type TabEvents = {
   link: { url: string };
   /** Téléchargement commencé, fini ou raté ; `path` : download:<id> (gestionnaire d'Android). */
   download: { tab: string; url: string; filename: string; state: 'progressing' | 'completed' | 'failed'; path: string | null; size: number | null };
+  /** Mise à jour d'Explore (Android) : téléchargement, autorisation d'installer demandée, installeur ouvert. */
+  update: { state: 'downloading' | 'permission' | 'installing' | 'failed' };
 };
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -93,6 +95,8 @@ export const tabsMobile = {
   openDownload: (path: string) => call<void>(plugin('open_download'), { path }),
   /** Feuille de partage d'Android pour cette page. */
   share: (url: string, title: string) => call<void>(plugin('share'), { url, title }),
+  /** Télécharge l'APK d'une release puis ouvre l'installeur d'Android (Android seulement). */
+  installUpdate: (url: string) => call<void>(plugin('install_update'), { url }),
   defaultBrowserStatus: () =>
     call<{ supported: boolean; isDefault: boolean } | undefined>(plugin('default_browser_status'), {}).then((r) => r ?? { supported: false, isDefault: false }),
   defaultBrowserSet: () => call<void>(plugin('default_browser_set'), {}),

@@ -10,6 +10,7 @@ import { runShortcut } from '../lib/actions';
 import { comboFromEvent } from '../lib/keys';
 import { finishSignIn, useAccountSync } from './useAccount';
 import { isInternal } from '../lib/url';
+import { isMobile } from '../lib/platform';
 
 /** Relie les évènements du backend Rust, le clavier et le compte aux stores. */
 export function useNativeEvents() {
@@ -123,18 +124,58 @@ export function useNativeEvents() {
     return on('vpn:down', reconnect);
   }, []);
 
-  // Mises à jour : vérification silencieuse au démarrage (versions publiées uniquement).
+  // Mises à jour : vérification silencieuse au démarrage puis toutes les 6 heures (versions publiées
+  // uniquement). En automatique, téléchargement en arrière-plan, sans rien demander.
   useEffect(() => {
-    if (!isTauri || import.meta.env.DEV) return;
-    const timer = setTimeout(async () => {
+    if (!isTauri || isMobile || import.meta.env.DEV) return;
+    const run = async () => {
+      const updates = useUpdate.getState();
+      if (updates.phase === 'downloading' || updates.phase === 'downloaded' || updates.phase === 'ready') return;
       // Hors ligne ou mise à jour non configurée : la phase passe à « error », sans bruit.
-      const update = await useUpdate.getState().check();
-      if (update)
-        useUi.getState().notify(t(`Explore ${update.version} est disponible`, `Explore ${update.version} is available`), {
-          label: t('Installer et redémarrer', 'Install and restart'),
-          run: () => void useUpdate.getState().install(true),
-        });
-    }, 8000);
-    return () => clearTimeout(timer);
+      const update = await updates.check();
+      if (!update) return;
+      if (useSettings.getState().autoUpdate) {
+        await useUpdate.getState().prepare();
+        const phase = useUpdate.getState().phase;
+        if (phase === 'downloaded' || phase === 'ready')
+          useUi.getState().notify(
+            phase === 'downloaded'
+              ? t(`Explore ${update.version} s’installera à la fermeture`, `Explore ${update.version} will install when you close it`)
+              : t(`Explore ${update.version} est installé : il s’appliquera au prochain lancement`, `Explore ${update.version} is installed: it applies at next launch`),
+            { label: t('Redémarrer maintenant', 'Restart now'), run: () => void (phase === 'downloaded' ? useUpdate.getState().installPending() : useUpdate.getState().restart()) }
+          );
+        return;
+      }
+      useUi.getState().notify(t(`Explore ${update.version} est disponible`, `Explore ${update.version} is available`), {
+        label: t('Installer et redémarrer', 'Install and restart'),
+        run: () => void useUpdate.getState().install(true),
+      });
+    };
+    const first = setTimeout(run, 8000);
+    const every = setInterval(run, 6 * 60 * 60 * 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+    };
   }, [t]);
+
+  // Mise à jour téléchargée qui attend la fermeture (Windows) : installée quand on ferme Explore.
+  useEffect(() => {
+    if (!isTauri || isMobile) return;
+    let off: (() => void) | undefined;
+    let closing = false;
+    void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
+      const win = getCurrentWindow();
+      void win
+        .onCloseRequested(async (event) => {
+          if (closing || useUpdate.getState().phase !== 'downloaded') return;
+          closing = true;
+          event.preventDefault();
+          await useUpdate.getState().installPending();
+          await win.destroy();
+        })
+        .then((unlisten) => (off = unlisten));
+    });
+    return () => off?.();
+  }, []);
 }

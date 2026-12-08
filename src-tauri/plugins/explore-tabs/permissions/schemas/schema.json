@@ -415,6 +415,18 @@
           "markdownDescription": "Denies the insets command without any pre-configured scope."
         },
         {
+          "description": "Enables the install_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install-update",
+          "markdownDescription": "Enables the install_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the install_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install-update",
+          "markdownDescription": "Denies the install_update command without any pre-configured scope."
+        },
+        {
           "description": "Enables the minimize command without any pre-configured scope.",
           "type": "string",
           "const": "allow-minimize",
@@ -571,10 +583,10 @@
           "markdownDescription": "Denies the url command without any pre-configured scope."
         },
         {
-          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-install-update`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-install-update`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

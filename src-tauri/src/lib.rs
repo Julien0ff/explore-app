@@ -19,6 +19,8 @@ mod vault;
 mod vpn;
 // Communs au bureau et au mobile.
 mod inbox;
+#[cfg_attr(desktop, allow(dead_code))]
+mod release;
 mod shield;
 mod search;
 mod services;
@@ -108,6 +110,7 @@ fn run_mobile() {
             search::search_answer,
             services::weather,
             services::feedback_send,
+            release::latest_release,
             take_deep_links,
         ])
         .build(tauri::generate_context!())

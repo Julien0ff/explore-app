@@ -27,12 +27,14 @@ import android.os.Message
 import android.provider.Settings
 import android.util.Base64
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.view.animation.PathInterpolator
 import androidx.annotation.RequiresApi
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
@@ -43,6 +45,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
@@ -63,6 +66,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Locale
 
 @InvokeArg
@@ -160,6 +164,8 @@ private const val RESIZE_QUIET_MS = 400L
 /** Le compteur de pubs bloquées est envoyé à l'interface au plus une fois par seconde. */
 private const val BLOCKED_TICK_MS = 1000L
 private const val DOWNLOAD_PREFIX = "download:"
+private const val RELEASES = "https://github.com/Julien0ff/explore-app/releases/download/"
+private const val APK_MIME = "application/vnd.android.package-archive"
 private const val ROLE_REQUEST = 4242
 /** Marque posée sur un intent déjà traité (pas de deuxième ouverture du même lien). */
 private const val HANDLED = "com.explore.tabs.handled"
@@ -171,14 +177,26 @@ private class Site(val id: String, val view: WebView, val frame: SwipeRefreshLay
 }
 
 /**
- * Barre fixée en bas de la page ? Les éléments sous trois points du bas de l'écran, et leurs parents :
- * un élément fixe (ou collant) posé sur le bas, assez large et pas trop haut. Peu coûteux (pas de parcours de la page).
+ * Barre fixée en bas de la page ? Les éléments sous des points du bas de l'écran (au ras du bord et un peu
+ * au-dessus, pour les barres qui flottent), et leurs parents : un élément fixe (ou collant) dans le bas de
+ * l'écran, assez large et pas trop haut. Peu coûteux (pas de parcours de la page).
  */
 private const val BOTTOM_BAR_JS = """(function(){var h=innerHeight,w=innerWidth,hit=false;
-[0.15,0.5,0.85].forEach(function(f){if(hit)return;var els=document.elementsFromPoint(w*f,h-6);
+[6,24,44].forEach(function(d){[0.15,0.5,0.85].forEach(function(f){if(hit)return;var els=document.elementsFromPoint(w*f,h-d);
 for(var i=0;i<els.length&&!hit;i++){for(var e=els[i];e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){
 var p=getComputedStyle(e).position;if(p==='fixed'||p==='sticky'){var r=e.getBoundingClientRect();
-if(r.bottom>=h-4&&r.height<h*0.3&&r.width>w*0.6)hit=true;break;}}}});return hit;})()"""
+if(r.bottom>=h-56&&r.top>h*0.6&&r.height<h*0.3&&r.width>w*0.6)hit=true;break;}}}})});return hit;})()"""
+
+/**
+ * Pages qui défilent dans un bloc intérieur (applications web : la page elle-même ne bouge pas) :
+ * le défilement de ce bloc est signalé à Explore (pastille, tirer pour recharger seulement en haut).
+ * Les petits blocs (menus, carrousels) sont ignorés.
+ */
+private const val INNER_SCROLL_JS = """(function(){if(window.__exploreScroll||window.top!==window)return;window.__exploreScroll=1;
+var last=new WeakMap();document.addEventListener('scroll',function(e){var t=e.target;
+if(!t||t===document||t===document.documentElement||t===document.body||!t.getBoundingClientRect)return;
+if(t.clientHeight<innerHeight*0.5)return;var y=t.scrollTop,p=last.has(t)?last.get(t):y;last.set(t,y);
+ExploreScroll.scroll(y,y-p);},{capture:true,passive:true});})()"""
 
 /**
  * Explore mobile : chaque onglet est une WebView du système, dans un calque placé sous la vue
@@ -226,8 +244,83 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   private val downloadManager by lazy { activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
   private val fr get() = Locale.getDefault().language == "fr"
   private val downloadDone = object : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = finishDownload(intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1))
+    override fun onReceive(context: Context, intent: Intent) {
+      val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
+      if (id == updateId) finishUpdate(id) else finishDownload(id)
+    }
   }
+
+  /** Téléchargement de la mise à jour d'Explore en cours (-1 : aucun). */
+  private var updateId = -1L
+  private val updateFile get() = File(activity.getExternalFilesDir(null), "updates/explore-update.apk")
+
+  /**
+   * Mise à jour : télécharge l'APK de la release (adresse des releases du projet seulement), puis
+   * ouvre l'installeur d'Android ; l'utilisateur confirme l'installation (Android l'exige).
+   */
+  @Command
+  fun installUpdate(invoke: Invoke) {
+    val args = invoke.parseArgs(UrlArgs::class.java)
+    if (!args.url.startsWith(RELEASES)) return invoke.reject("adresse refusée")
+    activity.runOnUiThread {
+      if (updateId != -1L) return@runOnUiThread invoke.resolve()
+      val file = updateFile
+      file.parentFile?.mkdirs()
+      file.delete()
+      val request = DownloadManager.Request(Uri.parse(args.url))
+        .setTitle("Explore")
+        .setDescription(if (fr) "Mise à jour d'Explore" else "Explore update")
+        .setMimeType(APK_MIME)
+        .setDestinationUri(Uri.fromFile(file))
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+      updateId = (activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+      trigger("update", JSObject().put("state", "downloading"))
+      invoke.resolve()
+    }
+  }
+
+  private fun finishUpdate(id: Long) {
+    updateId = -1L
+    val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    val ok = manager.query(DownloadManager.Query().setFilterById(id))?.use { c ->
+      c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL
+    } == true
+    if (!ok || !updateFile.exists()) {
+      trigger("update", JSObject().put("state", "failed"))
+      return
+    }
+    // Première fois : Android demande d'autoriser Explore à installer des applications.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
+      trigger("update", JSObject().put("state", "permission"))
+      pendingInstall = true
+      runCatching {
+        activity.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
+      }
+      return
+    }
+    openInstaller()
+  }
+
+  private fun openInstaller() {
+    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.explore.update", updateFile)
+    val intent = Intent(Intent.ACTION_VIEW)
+      .setDataAndType(uri, APK_MIME)
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { activity.startActivity(intent) }
+      .onSuccess { trigger("update", JSObject().put("state", "installing")) }
+      .onFailure { trigger("update", JSObject().put("state", "failed")) }
+  }
+
+  /** Retour des réglages « installer des applications » : l'installeur s'ouvre si c'est autorisé. */
+  private fun resumeInstall() {
+    if (updateId == -1L && updateFile.exists() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      activity.packageManager.canRequestPackageInstalls() && pendingInstall) {
+      pendingInstall = false
+      openInstaller()
+    }
+  }
+
+  private var pendingInstall = false
 
   override fun load(webView: WebView) {
     ui = webView
@@ -278,6 +371,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       sites.requestLayout()
       applyLayout()
       if (changed) {
+        tabs.values.forEach { placeRefresh(it.frame) }
         trigger("insets", insetsJson())
         glassTarget?.let { setGlass(it, animate = false) }
       }
@@ -545,6 +639,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
   override fun onResume() {
     for (site in tabs.values) site.view.onResume()
+    resumeInstall()
   }
 
   private fun insetsJson(): JSObject {
@@ -606,6 +701,9 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   /** Haut du calque des sites dans la vue racine. */
   private val sitesTop get() = if (underStatusBar) 0 else insetTop
 
+  /** Dernière place de l'îlot (pas de la pastille) : sert à placer le bas des sites à barre fixée. */
+  private var lastIsland: UiLayout? = null
+
   /** La page affichée a une barre fixée en bas (voir BOTTOM_BAR_JS). */
   private val activeBottomBar get() = active?.let { tabs[it] }?.bottomBar == true
 
@@ -615,11 +713,13 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
    * Avec la pastille ou sous un panneau, le site prend tout l'écran. Pages internes : inchangé.
    */
   private fun placeSites(l: UiLayout) {
+    if (l.mode == "overlay" && l.anchor != "bottom-right") lastIsland = l
     val bottom = when {
       l.mode == "full" -> 0
-      l.mode == "overlay" && l.anchor == "bottom-right" -> 0
       l.mode == "overlay" && !activeBottomBar -> 0
-      l.mode == "overlay" -> overlayRect(l)?.let { (root.height - it.top + ISLAND_GAP * density).toInt() } ?: 0
+      // Barre en bas du site : il s'arrête au-dessus de l'îlot, et au même endroit sous la pastille
+      // (la page ne change pas de taille à chaque passage îlot ↔ pastille, la barre reste touchable).
+      l.mode == "overlay" -> overlayRect(lastIsland ?: l)?.let { (root.height - it.top + ISLAND_GAP * density).toInt() } ?: 0
       else -> return
     }
     if (bottom == siteBottom) return
@@ -887,6 +987,12 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  /** Cercle « tirer pour recharger » : il part de sous la barre d'état (les sites passent dessous). */
+  private fun placeRefresh(frame: SwipeRefreshLayout) {
+    val bar = insetTop - sitesTop
+    frame.setProgressViewOffset(false, bar - (40 * density).toInt(), bar + (36 * density).toInt())
+  }
+
   /** Regarde (après ces délais) si la page a une barre fixée en bas, et replace le site s'il le faut. */
   private fun checkBottomBar(id: String, vararg delays: Long) {
     for (delay in delays) root.postDelayed({
@@ -973,8 +1079,12 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     val frame = SwipeRefreshLayout(activity)
     frame.setColorSchemeColors(Color.parseColor("#5b95ff"))
     frame.setProgressBackgroundColorSchemeColor(Color.parseColor("#111a2e"))
-    frame.setProgressViewOffset(false, 0, (56 * density).toInt())
+    frame.setSize(SwipeRefreshLayout.DEFAULT)
+    placeRefresh(frame)
     frame.setOnRefreshListener { view.reload() }
+    // Position du bloc intérieur qui défile (INNER_SCROLL_JS) : recharger seulement s'il est en haut.
+    val innerY = DoubleArray(1)
+    frame.setOnChildScrollUpCallback { _, _ -> innerY[0] > 0.5 || view.canScrollVertically(-1) }
     frame.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
     view.webViewClient = object : WebViewClient() {
@@ -991,11 +1101,13 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
         }
 
       override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
+        innerY[0] = 0.0
         trigger("loading", JSObject().put("id", id).put("url", url))
       }
 
       override fun onPageFinished(v: WebView, url: String) {
         frame.isRefreshing = false
+        v.evaluateJavascript(INNER_SCROLL_JS, null)
         trigger("loaded", JSObject().put("id", id).put("url", url))
         checkBottomBar(id, 0L, 1200L)
       }
@@ -1046,12 +1158,31 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
     // Sens du défilement, filtré par ScrollGate (24 px dans le même sens, ou retour en haut).
     val gate = ScrollGate(SCROLL_STEP)
-    view.setOnScrollChangeListener { _, _, y, _, oldY ->
-      if (id != active || System.currentTimeMillis() < quietUntil) return@setOnScrollChangeListener
-      gate.onScroll(y, (y - oldY) / density)?.let { e ->
-        trigger("scroll", JSObject().put("id", id).put("direction", e.direction).put("atTop", e.atTop))
+    val report = { y: Int, dy: Float ->
+      if (id == active && System.currentTimeMillis() >= quietUntil) {
+        gate.onScroll(y, dy)?.let { e ->
+          trigger("scroll", JSObject().put("id", id).put("direction", e.direction).put("atTop", e.atTop))
+          // Une barre peut apparaître après le chargement (fenêtre d'accueil fermée, page d'application).
+          checkBottomBar(id, 300L)
+        }
       }
     }
+    view.setOnScrollChangeListener { _, _, y, _, oldY -> report(y, (y - oldY) / density) }
+    // Après un appui (fenêtre d'accueil fermée, menu…), une barre du bas a pu apparaître ou disparaître.
+    view.setOnTouchListener { _, event ->
+      if (event.actionMasked == MotionEvent.ACTION_UP) checkBottomBar(id, 400L, 1200L)
+      false
+    }
+    // Seule méthode exposée aux pages : signaler un défilement (au pire, une page fait bouger l'îlot).
+    view.addJavascriptInterface(object {
+      @JavascriptInterface
+      fun scroll(y: Double, dy: Double) {
+        root.post {
+          innerY[0] = y
+          report(y.toInt(), dy.toFloat())
+        }
+      }
+    }, "ExploreScroll")
 
     frame.visibility = if (id == active) View.VISIBLE else View.GONE
     sites.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

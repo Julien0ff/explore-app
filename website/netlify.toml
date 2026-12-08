@@ -1,0 +1,6 @@
+# Site d'Explore (statique) et sa fonction de recherche.
+[build]
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"

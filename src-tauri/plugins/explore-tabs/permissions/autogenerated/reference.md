@@ -25,6 +25,7 @@ Onglets mobiles : pages des sites, place de l'interface, barres système, bloque
 - `allow-default-browser-set`
 - `allow-open-download`
 - `allow-share`
+- `allow-install-update`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -293,6 +294,32 @@ Enables the insets command without any pre-configured scope.
 <td>
 
 Denies the insets command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-install-update`
+
+</td>
+<td>
+
+Enables the install_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-install-update`
+
+</td>
+<td>
+
+Denies the install_update command without any pre-configured scope.
 
 </td>
 </tr>

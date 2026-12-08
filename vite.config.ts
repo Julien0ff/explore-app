@@ -20,6 +20,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/app/**/*.test.ts'],
+    include: ['src/app/**/*.test.ts', 'website/netlify/**/*.test.mjs'],
   },
 });

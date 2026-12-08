@@ -108,8 +108,8 @@ function SearchHome({ onSubmit }: { onSubmit: (q: string) => void }) {
         <SearchField initial="" onSubmit={onSubmit} large />
         <p className="mt-4 max-w-[52ch] text-muted">
           {t(
-            'Explore interroge plusieurs index du web et classe lui-même les résultats, sans publicité ni pistage. Vos recherches restent dans l’historique d’Explore, sur cet appareil.',
-            'Explore queries several web indexes and ranks the results itself, without ads or tracking. Your searches stay in Explore’s history, on this device.'
+            'Résultats d’un index du web indépendant, par le serveur d’Explore, sans publicité ni pistage : vos recherches n’y sont pas enregistrées. Elles restent dans l’historique d’Explore, sur cet appareil.',
+            'Results from an independent web index, through Explore’s server, without ads or tracking: your searches aren’t stored there. They stay in Explore’s history, on this device.'
           )}
         </p>
       </div>
@@ -359,7 +359,7 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
 
         {!loading && !state.error && !!data?.length && (
           <p className="mt-12 text-faint">
-            {t('Résultats réunis et classés par Explore, sans publicité ni pistage.', 'Results gathered and ranked by Explore, without ads or tracking.')}
+            {t('Résultats sans publicité ni pistage, par le serveur d’Explore.', 'Results without ads or tracking, through Explore’s server.')}
           </p>
         )}
       </main>

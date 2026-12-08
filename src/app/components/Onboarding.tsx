@@ -180,8 +180,8 @@ function OnboardingFlow() {
     {
       title: t('Recherche et protection', 'Search and protection'),
       body: t(
-        'Explore Recherche réunit plusieurs index du web et classe les résultats lui-même, sans pistage ni publicité. Le bouclier bloque les domaines publicitaires dans tous les onglets.',
-        'Explore Search gathers several web indexes and ranks the results itself, without tracking or ads. The shield blocks ad domains in every tab.'
+        'Explore Recherche affiche les résultats d’un index du web indépendant, sans pistage ni publicité. Le bouclier bloque les domaines publicitaires dans tous les onglets.',
+        'Explore Search shows results from an independent web index, without tracking or ads. The shield blocks ad domains in every tab.'
       ),
       content: (
         <div className="flex max-w-lg flex-col gap-6">

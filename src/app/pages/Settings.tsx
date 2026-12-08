@@ -12,7 +12,7 @@ import { signOut } from 'firebase/auth';
 import { Select } from '../components/Select';
 import { auth, cloudConfigured } from '../lib/cloud';
 import { THEMES } from '../lib/theme';
-import { isMobile } from '../lib/platform';
+import { isIOS, isMobile } from '../lib/platform';
 import { Switch } from '../components/SidePanel';
 
 type Section = 'general' | 'appearance' | 'shortcuts' | 'privacy' | 'account' | 'labs' | 'about';
@@ -480,6 +480,7 @@ function About() {
   const notify = useUi((x) => x.notify);
   const [version, setVersion] = useState('');
   const update = useUpdate();
+  const autoUpdate = useSettings((x) => x.autoUpdate);
   const [feedback, setFeedback] = useState('');
   const [sending, setSending] = useState(false);
   useEffect(() => void native.version().then(setVersion), []);
@@ -492,6 +493,7 @@ function About() {
     none: t('Explore est à jour.', 'Explore is up to date.'),
     available: t(`Version ${update.version} disponible.`, `Version ${update.version} is available.`),
     downloading: t(`Téléchargement… ${Math.round((update.progress ?? 0) * 100)} %`, `Downloading… ${Math.round((update.progress ?? 0) * 100)}%`),
+    downloaded: t(`Version ${update.version} prête : elle s’installera à la fermeture d’Explore.`, `Version ${update.version} is ready: it will install when you close Explore.`),
     ready: t('Mise à jour installée. Redémarrez pour l’appliquer.', 'Update installed. Restart to apply it.'),
     error: t(`Vérification impossible : ${update.error}`, `Could not check: ${update.error}`),
   };
@@ -513,6 +515,22 @@ function About() {
           </button>
         )}
       </Row>
+      {isIOS ? (
+        <Row label={t('Mises à jour', 'Updates')} hint={t('Sur iPhone, AltStore (ou Sideloadly) installe les nouvelles versions.', 'On iPhone, AltStore (or Sideloadly) installs new versions.')}>
+          {null}
+        </Row>
+      ) : (
+        <Row
+          label={t('Mises à jour automatiques', 'Automatic updates')}
+          hint={
+            isMobile
+              ? t('Explore télécharge les nouvelles versions tout seul ; Android demande juste de confirmer l’installation.', 'Explore downloads new versions by itself; Android only asks you to confirm the installation.')
+              : t('Explore télécharge et installe les nouvelles versions tout seul ; elles s’appliquent au prochain lancement.', 'Explore downloads and installs new versions by itself; they apply at next launch.')
+          }
+        >
+          <Switch checked={autoUpdate} onChange={(v) => useSettings.getState().set({ autoUpdate: v })} label={t('Mises à jour automatiques', 'Automatic updates')} />
+        </Row>
+      )}
       <div className="border-b border-line py-3.5">
         <div className="mb-1 text-fg">{t('Suggérer une idée', 'Suggest an idea')}</div>
         <div className="mb-3 text-muted">{t('Envoyé à l’équipe sur Discord, sans votre nom.', 'Sent to the team on Discord, without your name.')}</div>

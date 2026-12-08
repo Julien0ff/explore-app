@@ -77,6 +77,8 @@ export type Settings = {
   ambient: boolean;
   /** Page web présentée en carte, détachée du cadre de la fenêtre. */
   cardLayout: boolean;
+  /** Mises à jour installées sans rien demander (bureau) ou téléchargées d'elles-mêmes (Android). */
+  autoUpdate: boolean;
   /** Barre d'adresse : le domaine seul, centré ; l'adresse complète au survol et au clic. */
   compactAddress: boolean;
   cloudSync: boolean;
@@ -110,6 +112,7 @@ export const DEFAULT_SETTINGS: Settings = {
   savePasswords: true,
   ambient: true,
   cardLayout: true,
+  autoUpdate: false,
   compactAddress: true,
   cloudSync: true,
   restoreTabs: true,

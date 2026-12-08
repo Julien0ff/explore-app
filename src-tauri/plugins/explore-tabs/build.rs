@@ -21,6 +21,7 @@ const COMMANDS: &[&str] = &[
     "default_browser_set",
     "open_download",
     "share",
+    "install_update",
     "register_listener",
     "remove_listener",
 ];

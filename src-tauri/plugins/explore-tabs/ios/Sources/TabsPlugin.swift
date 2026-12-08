@@ -69,14 +69,34 @@ private let RESIZE_QUIET: TimeInterval = 0.4
 private let DOWNLOAD_PREFIX = "download:"
 private let RULES_ID = "explore-shield"
 
-/// Barre fixée en bas de la page (YouTube, Instagram…) : l'îlot ne doit pas la couvrir. Même test qu'Android.
+/// Barre fixée en bas de la page (YouTube, Instagram, barres qui flottent un peu au-dessus du bord) :
+/// l'îlot ne doit pas la couvrir. Même test qu'Android.
 private let BOTTOM_BAR_JS = """
 (function(){var h=innerHeight,w=innerWidth,hit=false;
-[0.15,0.5,0.85].forEach(function(f){if(hit)return;var els=document.elementsFromPoint(w*f,h-6);
+[6,24,44].forEach(function(d){[0.15,0.5,0.85].forEach(function(f){if(hit)return;var els=document.elementsFromPoint(w*f,h-d);
 for(var i=0;i<els.length&&!hit;i++){for(var e=els[i];e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){
 var p=getComputedStyle(e).position;if(p==='fixed'||p==='sticky'){var r=e.getBoundingClientRect();
-if(r.bottom>=h-4&&r.height<h*0.3&&r.width>w*0.6)hit=true;break;}}}});return hit;})()
+if(r.bottom>=h-56&&r.top>h*0.6&&r.height<h*0.3&&r.width>w*0.6)hit=true;break;}}}})});return hit;})()
 """
+
+/// Pages qui défilent dans un bloc intérieur : son défilement est signalé à Explore (pastille). Même script qu'Android.
+private let INNER_SCROLL_JS = """
+(function(){if(window.__exploreScroll)return;window.__exploreScroll=1;
+var last=new WeakMap();document.addEventListener('scroll',function(e){var t=e.target;
+if(!t||t===document||t===document.documentElement||t===document.body||!t.getBoundingClientRect)return;
+if(t.clientHeight<innerHeight*0.5)return;var y=t.scrollTop,p=last.has(t)?last.get(t):y;last.set(t,y);
+window.webkit.messageHandlers.exploreScroll.postMessage([y,y-p]);},{capture:true,passive:true});})()
+"""
+
+/// Relais sans référence forte vers le plugin (WKUserContentController retient ses destinataires).
+private final class ScrollRelay: NSObject, WKScriptMessageHandler {
+  weak var plugin: TabsPlugin?
+  init(_ plugin: TabsPlugin) { self.plugin = plugin }
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    guard let values = message.body as? [Double], values.count == 2, let view = message.webView else { return }
+    plugin?.innerScroll(view, y: values[0], dy: values[1])
+  }
+}
 
 /// Vue racine : prévient quand sa taille ou ses marges de sécurité changent.
 private final class HostView: UIView {
@@ -101,6 +121,8 @@ private final class Site {
   var bottomBar = false
   let gate = ScrollGate(step: SCROLL_STEP)
   var lastY: Double = 0
+  /// Position du bloc intérieur qui défile (INNER_SCROLL_JS).
+  var innerY: Double = 0
   var observers: [NSKeyValueObservation] = []
 
   init(id: String, view: WKWebView, incognito: Bool) {
@@ -110,7 +132,7 @@ private final class Site {
   }
 }
 
-class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UIDocumentInteractionControllerDelegate {
+class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UIDocumentInteractionControllerDelegate, UIGestureRecognizerDelegate {
   private weak var ui: WKWebView?
   private let host = HostView()
   private let sites = UIView()
@@ -208,15 +230,19 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
     ui?.frame = overlayRect(layout) ?? host.bounds
   }
 
+  private var lastIsland: UiLayout?
+
   private var activeBottomBar: Bool { active.flatMap { tabs[$0] }?.bottomBar == true }
 
   /// Le site s'arrête au-dessus de l'îlot seulement s'il a une barre fixée en bas ; sinon il passe dessous.
   private func placeSites(_ l: UiLayout) {
+    if l.mode == "overlay" && l.anchor != "bottom-right" { lastIsland = l }
     var bottom: CGFloat = 0
     switch l.mode {
     case "full": bottom = 0
     case "overlay":
-      if l.anchor != "bottom-right" && activeBottomBar, let r = overlayRect(l) {
+      // Barre en bas du site : au-dessus de l'îlot, et au même endroit sous la pastille.
+      if activeBottomBar, let r = overlayRect(lastIsland ?? l) {
         bottom = host.bounds.height - r.minY + ISLAND_GAP
       }
     default: return
@@ -446,7 +472,12 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
       c.preferences.javaScriptCanOpenWindowsAutomatically = false
       return c
     }()
-    if configuration == nil, let rules = rules { config.userContentController.add(rules) }
+    if configuration == nil {
+      if let rules = rules { config.userContentController.add(rules) }
+      // Les fenêtres ouvertes par un site reprennent sa configuration (script et relais compris).
+      config.userContentController.addUserScript(WKUserScript(source: INNER_SCROLL_JS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+      config.userContentController.add(ScrollRelay(self), name: "exploreScroll")
+    }
     let view = WKWebView(frame: sites.bounds, configuration: config)
     view.navigationDelegate = self
     view.uiDelegate = self
@@ -454,6 +485,12 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
     view.scrollView.contentInsetAdjustmentBehavior = .never
     view.isHidden = id != active
     let site = Site(id: id, view: view, incognito: incognito)
+
+    // Après un appui (fenêtre d'accueil fermée, menu…), une barre du bas a pu apparaître ou disparaître.
+    let tap = UITapGestureRecognizer(target: self, action: #selector(pageTapped(_:)))
+    tap.cancelsTouchesInView = false
+    tap.delegate = self
+    view.addGestureRecognizer(tap)
 
     let refresh = UIRefreshControl()
     refresh.addAction(UIAction { [weak view] _ in view?.reload() }, for: .valueChanged)
@@ -475,12 +512,29 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
         site.lastY = y
         if scroll.isTracking || scroll.isDecelerating, let e = site.gate.onScroll(y: y, dy: dy) {
           self.trigger("scroll", data: ["id": id, "direction": e.direction, "atTop": e.atTop])
+          self.checkBottomBar(id, delays: [0.3])
         }
       },
     ]
     sites.addSubview(view)
     return site
   }
+
+  /// Défilement d'un bloc intérieur de la page : même filtre que le défilement de la page.
+  func innerScroll(_ view: WKWebView, y: Double, dy: Double) {
+    guard let site = site(for: view) else { return }
+    site.innerY = y
+    guard site.id == active, Date() >= quietUntil, let e = site.gate.onScroll(y: y, dy: dy) else { return }
+    trigger("scroll", data: ["id": site.id, "direction": e.direction, "atTop": e.atTop])
+    checkBottomBar(site.id, delays: [0.3])
+  }
+
+  @objc private func pageTapped(_ gesture: UITapGestureRecognizer) {
+    guard let view = gesture.view as? WKWebView, let site = site(for: view) else { return }
+    checkBottomBar(site.id, delays: [0.4, 1.2])
+  }
+
+  func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
   private func destroy(_ site: Site) {
     site.observers.forEach { $0.invalidate() }

@@ -18,6 +18,7 @@ import { TabGrid } from './TabGrid';
 import { openers } from './popups';
 import { captureThumb, useMobileTabs } from './useMobileTabs';
 import { useMobileServices } from './useMobileServices';
+import { useMobileUpdates } from './useMobileUpdates';
 
 /** Panneau plein écran ouvert au-dessus du site : adresse, vue des onglets ou menu. */
 type Panel = 'sheet' | 'grid' | 'menu';
@@ -25,6 +26,7 @@ type Panel = 'sheet' | 'grid' | 'menu';
 export function MobileApp() {
   useMobileTabs();
   useMobileServices();
+  useMobileUpdates();
   useAccountSync();
   const active = useTabs((s) => s.tabs.find((t) => t.id === s.activeId)!);
   const count = useSpaceTabs().filter((t) => t.isPrivate === active.isPrivate).length;

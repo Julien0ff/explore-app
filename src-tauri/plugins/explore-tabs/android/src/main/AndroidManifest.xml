@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Mises à jour : la nouvelle version (APK des releases) est confiée à l'installeur d'Android. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Trouver un autre navigateur pour la page de connexion (Google refuse les vues web intégrées). -->
     <queries>
         <intent>
@@ -10,6 +13,13 @@
     </queries>
 
     <application>
+        <provider
+            android:name="com.explore.tabs.UpdateFileProvider"
+            android:authorities="${applicationId}.explore.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/explore_update_paths" />
+        </provider>
         <!-- Ajouté à l'activité de l'app (fusion des manifestes) : -->
         <activity android:name="com.explore.browser.MainActivity" android:exported="true">
             <!-- Explore navigateur : liens web ouverts depuis les autres apps. -->

@@ -17,7 +17,7 @@ Navigateur web léger pour Windows, macOS et Linux. Site : [explore.thefoxy.me](
 - VPN : routage des onglets via un proxy du pays choisi, avec la latence réelle de chaque serveur
 - Favoris avec dossiers, barre de favoris, import depuis Chrome, Firefox, Edge ou Safari (export HTML)
 - Historique, téléchargements, gestionnaire de mots de passe, mode lecture, vidéo en incrustation, recherche dans la page, zoom
-- Explore Recherche : résultats DuckDuckGo sans publicité, images, vidéos, actualités, fiche Wikipédia à côté des résultats
+- Explore Recherche : résultats sans publicité (Brave Search par le serveur d'Explore, plusieurs index en secours), images, vidéos, actualités, fiche Wikipédia à côté des résultats
 - Palette de commandes (`Ctrl+K`), raccourcis personnalisables, sessions enregistrables
 - Compte optionnel (Firebase : e-mail, lien de connexion ou Google) : synchronisation de l'historique et des favoris
 - Thèmes clair, sombre ou système, cinq palettes, six couleurs d'accent, interface en français et en anglais
@@ -106,7 +106,7 @@ src-tauri/src/
   proxy.rs          Proxy HTTP local par lequel passent les onglets
   shield.rs         Listes de blocage, VPN, statistiques
   vault.rs          Coffre des mots de passe
-  search.rs         Recherche Explore (DuckDuckGo, images Bing) et suggestions
+  search.rs         Recherche Explore (serveur d'Explore, index de secours fusionnés) et suggestions
   smoke.rs          Test de fumée lancé en CI sous Windows (EXPLORE_SMOKE)
   presence.rs       Statut Discord
 src/app/mobile/     Interface mobile : îlot, pastille, vue des onglets

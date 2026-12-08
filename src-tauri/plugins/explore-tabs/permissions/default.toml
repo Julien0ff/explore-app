@@ -24,6 +24,7 @@ permissions = [
   "allow-default-browser-set",
   "allow-open-download",
   "allow-share",
+  "allow-install-update",
   "allow-register-listener",
   "allow-remove-listener",
 ]
