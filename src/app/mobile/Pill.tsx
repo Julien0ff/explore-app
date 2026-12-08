@@ -9,9 +9,9 @@ export function PillContent({ host, count }: { host: string; count: number }) {
   );
 }
 
-export function Pill({ host, count, onTap }: { host: string; count: number; onTap: () => void }) {
+export function Pill({ host, count, width, onTap }: { host: string; count: number; width: number; onTap: () => void }) {
   return (
-    <button className="m-pill m-glass" onClick={onTap} aria-label="Afficher la barre">
+    <button className="m-pill m-pill-row m-glass" style={{ width }} onClick={onTap} aria-label="Afficher la barre">
       <PillContent host={host} count={count} />
     </button>
   );

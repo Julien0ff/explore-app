@@ -2,13 +2,13 @@ import { ArrowLeft, DotsThreeVertical, LockSimple } from '@phosphor-icons/react'
 import { splitForDisplay } from '../lib/url';
 import { PillContent } from './Pill';
 
-type Props = { url: string; count: number; shrinking: boolean; pillWidth: number; onBack: () => void; onAddress: () => void };
+type Props = { url: string; count: number; shrinking: boolean; growing: boolean; pillWidth: number; onBack: () => void; onAddress: () => void };
 
 /** Îlot du bas : retour, adresse, compteur d'onglets, menu. Il remplit sa vue (taillée par le plugin). */
-export function Island({ url, count, shrinking, pillWidth, onBack, onAddress }: Props) {
+export function Island({ url, count, shrinking, growing, pillWidth, onBack, onAddress }: Props) {
   const { host, secure } = splitForDisplay(url);
   return (
-    <div className={`m-island m-glass ${shrinking ? 'is-shrinking' : ''}`} style={{ ['--pill-w' as string]: `${pillWidth}px` }}>
+    <div className={`m-island m-glass ${shrinking ? 'is-shrinking' : growing ? 'is-growing' : ''}`} style={{ ['--pill-w' as string]: `${pillWidth}px` }}>
       <button className="m-icon-btn" onClick={onBack} aria-label="Retour">
         <ArrowLeft size={20} />
       </button>
@@ -23,7 +23,7 @@ export function Island({ url, count, shrinking, pillWidth, onBack, onAddress }: 
         <DotsThreeVertical size={20} />
       </button>
       {/* Mesure de la pastille : sa largeur fixe la taille de la vue une fois rétractée. */}
-      <span aria-hidden className="m-pill-measure" style={{ position: 'absolute', visibility: 'hidden', display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', fontSize: 13, whiteSpace: 'nowrap' }}>
+      <span aria-hidden className="m-pill-measure m-pill-row" style={{ position: 'absolute', visibility: 'hidden', pointerEvents: 'none' }}>
         <PillContent host={host} count={count} />
       </span>
     </div>

@@ -3,10 +3,18 @@
  * la page, et le panneau (adresse, onglets) qui passe en plein écran.
  */
 
-/** Place de la vue de l'interface au-dessus des sites (px CSS), appliquée par le plugin explore-tabs. */
+/**
+ * Place de la vue de l'interface au-dessus des sites (px CSS), appliquée par le plugin explore-tabs.
+ * `frame` : largeur maximale de l'îlot, centré (en paysage il ne s'étale pas) ; la pastille s'aligne
+ * sur son bord droit. `bottom` : distance au-dessus de la barre de gestes.
+ */
 export type UiLayout =
   | { mode: 'full' }
-  | { mode: 'overlay'; anchor: 'bottom' | 'bottom-right'; width: number | null; height: number; margin: number; bottom: number };
+  | { mode: 'overlay'; anchor: 'bottom' | 'bottom-right'; width: number | null; frame: number; height: number; margin: number; bottom: number };
+
+/** Îlot : 52 px de haut, au ras de la barre de gestes. La pastille (36 px) est centrée dans son cadre. */
+const ISLAND = { frame: 520, height: 52, margin: 10, bottom: 6 } as const;
+export const PILL_HEIGHT = 36;
 
 export type BarState = 'island' | 'pill' | 'sheet';
 
@@ -40,16 +48,24 @@ export function nextBar(state: BarState, event: BarEvent): BarState {
 export function layoutFor(state: BarState, pillWidth: number): UiLayout {
   switch (state) {
     case 'island':
-      return { mode: 'overlay', anchor: 'bottom', width: null, height: 52, margin: 10, bottom: 18 };
+      return { mode: 'overlay', anchor: 'bottom', width: null, ...ISLAND };
     case 'pill':
-      return { mode: 'overlay', anchor: 'bottom-right', width: pillWidth, height: 40, margin: 12, bottom: 12 };
+      return {
+        mode: 'overlay',
+        anchor: 'bottom-right',
+        width: pillWidth,
+        frame: ISLAND.frame,
+        height: PILL_HEIGHT,
+        margin: ISLAND.margin,
+        bottom: ISLAND.bottom + (ISLAND.height - PILL_HEIGHT) / 2,
+      };
     case 'sheet':
       return { mode: 'full' };
   }
 }
 
 /** Ce que l'interface dessine : l'état de la barre, la rétractation en cours, et si elle est visible. */
-export type BarView = { state: BarState; shrinking: boolean; visible: boolean; pillWidth: number };
+export type BarView = { state: BarState; shrinking: boolean; growing: boolean; visible: boolean; pillWidth: number };
 
 /** Durée de la rétractation de l'îlot (doit suivre la transition de `.m-island` dans mobile.css). */
 export const SHRINK_MS = 220;
@@ -61,15 +77,15 @@ export const SHRINK_MS = 220;
 export function createBar(deps: { setUi: (layout: UiLayout) => Promise<void>; render: (view: BarView) => void; measurePill: () => number }) {
   let current: BarState = 'island';
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let view: BarView = { state: 'island', shrinking: false, visible: true, pillWidth: 140 };
+  let view: BarView = { state: 'island', shrinking: false, growing: false, visible: true, pillWidth: 140 };
   const show = (patch: Partial<BarView>) => {
     view = { ...view, ...patch };
     deps.render(view);
   };
   /** La vue prend sa nouvelle taille, puis on dessine — sauf si un autre état est arrivé entre-temps. */
-  const resizeThenShow = (to: BarState) =>
+  const resizeThenShow = (to: BarState, growing = false) =>
     void deps.setUi(layoutFor(to, view.pillWidth)).then(() => {
-      if (current === to) show({ state: to, shrinking: false, visible: true });
+      if (current === to) show({ state: to, shrinking: false, growing, visible: true });
     });
 
   return {
@@ -97,7 +113,8 @@ export function createBar(deps: { setUi: (layout: UiLayout) => Promise<void>; re
         show({ visible: false });
         resizeThenShow(to);
       } else {
-        resizeThenShow(to);
+        // Depuis la pastille, l'îlot grandit à partir d'elle (animation inverse de la rétractation).
+        resizeThenShow(to, from === 'pill' && to === 'island');
       }
     },
   };

@@ -11,7 +11,7 @@ const TAB = 'm1';
 const HOME = 'https://explore.thefoxy.me';
 
 export function MobileApp() {
-  const [view, setView] = useState<BarView>({ state: 'island', shrinking: false, visible: true, pillWidth: 140 });
+  const [view, setView] = useState<BarView>({ state: 'island', shrinking: false, growing: false, visible: true, pillWidth: 140 });
   const [page, setPage] = useState({ url: HOME, title: '' });
   const [ready, setReady] = useState(false);
   const [bar] = useState(() =>
@@ -48,7 +48,7 @@ export function MobileApp() {
 
   const { host } = splitForDisplay(page.url);
   if (!ready || !view.visible) return null;
-  if (view.state === 'pill') return <Pill host={host} count={1} onTap={() => bar.dispatch({ type: 'tapPill' })} />;
+  if (view.state === 'pill') return <Pill host={host} count={1} width={view.pillWidth} onTap={() => bar.dispatch({ type: 'tapPill' })} />;
   if (view.state === 'sheet')
     return (
       <Sheet
@@ -65,6 +65,7 @@ export function MobileApp() {
       url={page.url}
       count={1}
       shrinking={view.shrinking}
+      growing={view.growing}
       pillWidth={view.pillWidth}
       onBack={() => void tabsMobile.back(TAB)}
       onAddress={() => bar.dispatch({ type: 'tapAddress' })}

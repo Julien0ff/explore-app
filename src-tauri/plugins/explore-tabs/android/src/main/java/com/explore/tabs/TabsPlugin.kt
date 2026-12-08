@@ -36,6 +36,8 @@ class UiLayout {
   lateinit var mode: String
   var anchor: String? = null
   var width: Double? = null
+  /** Largeur maximale de l'îlot, centré ; la pastille s'aligne sur son bord droit. */
+  var frame: Double = 520.0
   var height: Double = 0.0
   var margin: Double = 0.0
   var bottom: Double = 0.0
@@ -59,6 +61,9 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   private var layout = UiLayout().apply { mode = "full" }
   private var insetTop = 0
   private var insetBottom = 0
+  /** Barre de navigation à 3 boutons sur le côté (paysage) : l'îlot et la pastille l'évitent. */
+  private var insetLeft = 0
+  private var insetRight = 0
   /** Hauteur du clavier : en plein écran, l'interface s'arrête au-dessus (le panneau d'adresse reste visible). */
   private var insetIme = 0
   private val density get() = activity.resources.displayMetrics.density
@@ -88,6 +93,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
       insetTop = bars.top
       insetBottom = bars.bottom
+      insetLeft = bars.left
+      insetRight = bars.right
       insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
       (sites.layoutParams as FrameLayout.LayoutParams).topMargin = insetTop
       sites.requestLayout()
@@ -124,12 +131,20 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       }
     } else {
       val px = { v: Double -> (v * density).toInt() }
-      val width = l.width?.let(px) ?: ViewGroup.LayoutParams.MATCH_PARENT
-      val side = if (l.anchor == "bottom-right") Gravity.END else Gravity.CENTER_HORIZONTAL
-      FrameLayout.LayoutParams(width, px(l.height), Gravity.BOTTOM or side).apply {
-        leftMargin = px(l.margin)
-        rightMargin = px(l.margin)
-        bottomMargin = px(l.bottom) + insetBottom
+      // Cadre de l'îlot : toute la largeur moins les marges, sans dépasser `frame` (paysage), centré.
+      val usable = root.width - insetLeft - insetRight
+      val frameWidth = minOf(usable - 2 * px(l.margin), px(l.frame)).coerceAtLeast(0)
+      val side = (usable - frameWidth) / 2
+      if (l.anchor == "bottom-right") {
+        FrameLayout.LayoutParams(px(l.width ?: l.height), px(l.height), Gravity.BOTTOM or Gravity.END).apply {
+          rightMargin = side + insetRight
+          bottomMargin = px(l.bottom) + insetBottom
+        }
+      } else {
+        FrameLayout.LayoutParams(frameWidth, px(l.height), Gravity.BOTTOM or Gravity.START).apply {
+          leftMargin = insetLeft + side
+          bottomMargin = px(l.bottom) + insetBottom
+        }
       }
     }
     ui.layoutParams = params
@@ -212,6 +227,15 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     view.settings.javaScriptEnabled = true
     view.settings.domStorageEnabled = true
     view.settings.mediaPlaybackRequiresUserGesture = true
+    // Comme Chrome : largeur demandée par le site (balise viewport), vue d'ensemble pour les sites
+    // non adaptés, zoom au pincement ; pas de barres de défilement dessinées par la vue.
+    view.settings.useWideViewPort = true
+    view.settings.loadWithOverviewMode = true
+    view.settings.setSupportZoom(true)
+    view.settings.builtInZoomControls = true
+    view.settings.displayZoomControls = false
+    view.isHorizontalScrollBarEnabled = false
+    view.isVerticalScrollBarEnabled = false
     CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
 
     view.webViewClient = object : WebViewClient() {

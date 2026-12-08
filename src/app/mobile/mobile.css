@@ -27,31 +27,45 @@ html.mobile #root {
   transition: clip-path 220ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 220ms ease;
   clip-path: inset(0 0 0 0 round 14px);
 }
-/* Rétractation vers le coin bas droit, avant que la vue ne soit réduite à la pastille. */
+/* Rétractation vers la pastille (centrée verticalement, au bord droit), avant que la vue ne soit réduite. */
 .m-island.is-shrinking {
-  clip-path: inset(6px 0 6px calc(100% - var(--pill-w, 140px)) round 999px);
+  clip-path: inset(8px 0 8px calc(100% - var(--pill-w, 140px)) round 999px);
   opacity: 0.6;
 }
+/* Retour de la pastille : l'îlot grandit à partir d'elle. */
+.m-island.is-growing {
+  animation: m-grow 220ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+@keyframes m-grow {
+  from {
+    clip-path: inset(8px 0 8px calc(100% - var(--pill-w, 140px)) round 999px);
+    opacity: 0.6;
+  }
+}
 
+/* La pastille garde sa taille et reste collée à droite, centrée verticalement : pendant que la vue
+   s'agrandit pour l'îlot, elle ne bouge pas et n'est pas étirée. */
 .m-pill {
   position: fixed;
-  inset: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 36px;
+  border-radius: 999px;
+}
+.m-pill-row {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-size: 13px;
+  padding: 0 10px;
+  font-size: 12px;
   white-space: nowrap;
-  animation: m-pop 200ms cubic-bezier(0.3, 0.7, 0.2, 1);
 }
-
-@keyframes m-pop {
-  from {
-    transform: scale(0.9);
-    opacity: 0.5;
-  }
+.m-pill-row .m-count {
+  min-width: 18px;
+  height: 18px;
+  font-size: 10px;
 }
 
 .m-icon-btn {
@@ -142,7 +156,7 @@ html.mobile #root {
 
 @media (prefers-reduced-motion: reduce) {
   .m-island,
-  .m-pill,
+  .m-island.is-growing,
   .m-sheet,
   .m-backdrop {
     transition: none;

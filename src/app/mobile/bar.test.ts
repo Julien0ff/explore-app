@@ -15,8 +15,8 @@ describe('nextBar', () => {
 });
 
 describe('layoutFor', () => {
-  it('îlot pleine largeur en bas', () => expect(layoutFor('island', 0)).toEqual({ mode: 'overlay', anchor: 'bottom', width: null, height: 52, margin: 10, bottom: 18 }));
-  it('pastille dans le coin', () => expect(layoutFor('pill', 140)).toEqual({ mode: 'overlay', anchor: 'bottom-right', width: 140, height: 40, margin: 12, bottom: 12 }));
+  it('îlot pleine largeur en bas', () => expect(layoutFor('island', 0)).toEqual({ mode: 'overlay', anchor: 'bottom', width: null, frame: 520, height: 52, margin: 10, bottom: 6 }));
+  it('pastille dans le coin', () => expect(layoutFor('pill', 140)).toEqual({ mode: 'overlay', anchor: 'bottom-right', width: 140, frame: 520, height: 36, margin: 10, bottom: 14 }));
   it('panneau plein écran', () => expect(layoutFor('sheet', 0)).toEqual({ mode: 'full' }));
 });
 
@@ -52,6 +52,24 @@ describe('createBar', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(calls).not.toContain('pill');
     expect(last()).toMatchObject({ state: 'island', shrinking: false, visible: true });
+  });
+
+  it('la pastille est centrée verticalement dans le cadre de l’îlot (la rétractation y aboutit)', () => {
+    const island = layoutFor('island', 0);
+    const pill = layoutFor('pill', 140);
+    if (island.mode !== 'overlay' || pill.mode !== 'overlay') throw new Error('overlay attendu');
+    expect(pill.bottom - island.bottom).toBe((island.height - pill.height) / 2);
+    expect(pill.margin).toBe(island.margin);
+  });
+
+  it('remonter fait grandir l’îlot depuis la pastille', async () => {
+    const { bar, calls, last } = setup();
+    bar.dispatch({ type: 'scroll', direction: 'down', atTop: false });
+    await vi.advanceTimersByTimeAsync(300);
+    bar.dispatch({ type: 'scroll', direction: 'up', atTop: false });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(['pill', 'island']);
+    expect(last()).toMatchObject({ state: 'island', growing: true, visible: true });
   });
 
   it('fermer le panneau masque l’interface tant que la vue n’est pas réduite', async () => {
