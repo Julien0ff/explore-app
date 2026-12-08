@@ -348,8 +348,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     glassTarget = target
     placeSites(target)
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    glassAnim?.cancel()
-    glassAnim = null
+    // Arrêter l'animation en cours sans la laisser se conclure (sa fin ne vaut plus).
+    glassAnim?.let { glassAnim = null; it.cancel() }
     val to = glassZoneFor(target)
     val from = glassZone
     if (to == null) {
@@ -359,7 +359,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
     if (from == null || !animate) {
       glassZone = to
-      paintGlass(to)
+      settleGlass(target, to)
       return
     }
     glassAnim = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -376,8 +376,22 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
         glassZone = zone
         paintGlass(zone)
       }
+      addListener(object : android.animation.AnimatorListenerAdapter() {
+        override fun onAnimationEnd(animation: android.animation.Animator) {
+          if (glassAnim === animation) settleGlass(target, to)
+        }
+      })
       start()
     }
+  }
+
+  /**
+   * Fin du passage : avec le grand îlot, la zone est sous le bord du site, donc invisible : on ne
+   * calcule plus de flou (il coûte à chaque image). Elle reste retenue comme départ de la rétractation.
+   */
+  private fun settleGlass(target: UiLayout, zone: RectF) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    if (target.mode == "overlay" && target.anchor != "bottom-right") sites.setRenderEffect(null) else paintGlass(zone)
   }
 
   /** Le calque des sites, flouté dans la zone (bords fondus), net ailleurs. */

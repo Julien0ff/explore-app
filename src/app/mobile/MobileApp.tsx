@@ -50,6 +50,8 @@ export function MobileApp() {
     panelRef.current = p;
     setPanel(p);
     bar.dispatch({ type: 'tapAddress' });
+    // La vue des onglets est opaque : inutile de flouter le site dessous.
+    if (p === 'grid') void tabsMobile.glass({ mode: 'none' });
   };
   const closePanel = useCallback(() => {
     panelRef.current = null;
