@@ -490,7 +490,7 @@ section {
 /* Téléchargement */
 .downloads {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border: 1px solid var(--line-strong);
   border-radius: 14px;
   overflow: hidden;
@@ -531,6 +531,17 @@ section {
   color: var(--blue);
   font-weight: 560;
   font-size: 15.5px;
+}
+@media (max-width: 1080px) and (min-width: 801px) {
+  .downloads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .download:nth-child(3) {
+    border-left: 0;
+  }
+  .download:nth-child(n + 3) {
+    border-top: 1px solid var(--line-strong);
+  }
 }
 @media (max-width: 800px) {
   .downloads {

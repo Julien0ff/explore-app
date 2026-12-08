@@ -109,7 +109,9 @@ src-tauri/src/
   search.rs         Recherche Explore (DuckDuckGo, images Bing) et suggestions
   smoke.rs          Test de fumée lancé en CI sous Windows (EXPLORE_SMOKE)
   presence.rs       Statut Discord
-src/legacy/         Ancienne interface, utilisée seulement par l'app mobile
+src/app/mobile/     Interface mobile : îlot, pastille, vue des onglets
+src-tauri/plugins/explore-tabs/
+                  Plugin Android (Kotlin) : une WebView par onglet, bloqueur, liens reçus, téléchargements
 website/            Site explore.thefoxy.me (HTML et CSS statiques, publié sur Netlify)
 ```
 
@@ -124,7 +126,7 @@ Les onglets n'ont accès à aucune commande Tauri (`capabilities/default.json` n
 - **Rendu des sites** : chaque système a son moteur. Un site peut s'afficher différemment sous Linux (WebKitGTK) et sous Windows (WebView2).
 - **macOS** : macOS 14 minimum (nécessaire pour faire passer les onglets par le proxy local).
 - **Données de la version Electron** : réglages, historique et mots de passe stockés par Electron ne sont pas repris automatiquement. Les favoris peuvent être réimportés depuis un export HTML.
-- **Mobile** : l'app Android/iOS reste sous Capacitor avec l'ancienne interface (`src/legacy`). Tauri ne gère pas encore plusieurs webviews par fenêtre sur mobile, ce qu'il faut pour des onglets natifs.
+- **Mobile** : Android seulement pour l'instant (APK à installer soi-même, Android 7 minimum). La version iPhone est à venir.
 
 ## Licence
 

@@ -74,9 +74,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
         run: |
+          # Sans les secrets, la clé reste sur la machine de Foxy : l'APK est signé là-bas et joint à la main.
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secrets Android manquants (ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, ANDROID_STORE_PASSWORD) : un .apk non signé ne s'installe pas."
-            exit 1
+            echo "::notice::Pas de clé Android dans les secrets : l'APK signé est ajouté à la release à la main."
+            echo "UNSIGNED_ONLY=1" >> "$GITHUB_ENV"
+            exit 0
           fi
           VERSION="${TAG#v}"
           UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' | head -1)
@@ -90,7 +92,7 @@ jobs:
           rm -f "$RUNNER_TEMP/explore.jks"
 
       - name: Attach to the release
-        if: env.RELEASE == 'true'
+        if: env.RELEASE == 'true' && env.UNSIGNED_ONLY != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" Explore_*_android.apk --clobber

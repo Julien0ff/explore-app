@@ -189,13 +189,19 @@
           <span class="go">Télécharger pour Linux</span>
           <span class="meta"></span>
         </a>
+        <a class="download" href="https://github.com/Julien0ff/explore-app/releases/latest" data-os="android">
+          <h3>Android</h3>
+          <p>Android 7 ou plus récent. Fichier .apk à ouvrir sur le téléphone.</p>
+          <span class="go">Télécharger pour Android</span>
+          <span class="meta"></span>
+        </a>
       </div>
       <p class="download-alts">
         <a class="alt" data-os="mac" hidden>macOS : autre processeur</a>
         <a class="alt" data-os="linux" hidden>Linux : AppImage pour les autres distributions</a>
         <a href="https://github.com/Julien0ff/explore-app/releases/latest">Tous les fichiers de la version</a>
       </p>
-      <p class="download-note">L’application Android est en cours de refonte et garde pour l’instant l’ancienne interface.</p>
+      <p class="download-note">Android : à l’ouverture du fichier, autorisez votre navigateur à installer des applications quand le téléphone le demande. La version iPhone arrive bientôt.</p>
     </div>
   </section>
 
@@ -266,8 +272,8 @@
   // vers le fichier de son système. Sans réponse de l'API, les liens restent sur la page de la version.
   (async () => {
     const ua = navigator.userAgent;
-    const os = /Windows/.test(ua) ? 'windows' : /Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua) && navigator.maxTouchPoints < 2 ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : null;
-    const names = { windows: 'Windows', mac: 'macOS', linux: 'Linux' };
+    const os = /Android/.test(ua) ? 'android' : /Windows/.test(ua) ? 'windows' : /Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua) && navigator.maxTouchPoints < 2 ? 'mac' : /Linux/.test(ua) ? 'linux' : null;
+    const names = { windows: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android' };
     const hero = document.querySelector('[data-download]');
     if (os) {
       document.querySelector(`.download[data-os="${os}"]`)?.classList.add('current');
@@ -305,11 +311,12 @@
       macOther: find(macArch === 'intel' ? /_aarch64\.dmg$/ : /_x64\.dmg$/),
       linux: find(/_amd64\.deb$/),
       linuxOther: find(/_amd64\.AppImage$/),
+      android: find(/_android\.apk$/),
     };
     const size = (b) => (b / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo';
     const version = release.tag.replace(/^v/, '');
 
-    for (const key of ['windows', 'mac', 'linux']) {
+    for (const key of ['windows', 'mac', 'linux', 'android']) {
       const file = files[key];
       const card = document.querySelector(`.download[data-os="${key}"]`);
       if (!file || !card) continue;
