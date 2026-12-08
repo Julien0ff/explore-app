@@ -376,6 +376,59 @@ select:focus-visible {
   transform: scale(0.96);
 }
 
+/* Page en carte : la zone web flotte dans le cadre, avec un halo de la couleur du site. */
+.card-host {
+  padding: 0 8px 8px;
+}
+.card-host > :first-child {
+  background: transparent;
+}
+.card-host .page-card {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--color-base);
+  box-shadow:
+    0 0 0 1px var(--color-line),
+    0 10px 36px -14px color-mix(in oklab, var(--ambient, transparent) 70%, rgb(0 0 0 / 0.45));
+  transition: box-shadow 0.9s ease;
+}
+
+/* Surlignage de l'onglet actif qui glisse d'un onglet à l'autre. */
+.tab-glider {
+  top: 0;
+  transition: transform 0.28s var(--ease-spring), height 0.2s ease;
+}
+
+/* Nouvel onglet : lueur lente, de la couleur du dernier site visité. */
+.newtab-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 50% at 20% 15%, color-mix(in oklab, var(--aurora) 22%, transparent), transparent 70%),
+    radial-gradient(35% 45% at 85% 30%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 60% 100%, color-mix(in oklab, var(--aurora) 12%, transparent), transparent 70%);
+  background-size: 160% 160%;
+  animation: aurora-drift 38s ease-in-out infinite alternate;
+}
+[data-mode='light'] .newtab-aurora {
+  opacity: 0.7;
+}
+@keyframes aurora-drift {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 60% 40%; }
+  100% { background-position: 100% 100%; }
+}
+.quick-tile {
+  transition: transform 0.2s var(--ease-spring), box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.group:hover .quick-tile {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.5);
+}
+
 /* Onglet en veille : sa webview est libérée, il se rechargera à l'ouverture. */
 [role='tab'][data-asleep] {
   opacity: 0.6;
@@ -445,6 +498,9 @@ select:focus-visible {
   .page-in,
   .stagger > *,
   .frozen-page,
+  .tab-glider,
+  .newtab-aurora,
+  .quick-tile,
   .loading-bar::before {
     animation: none;
   }

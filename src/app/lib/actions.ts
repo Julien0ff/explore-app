@@ -144,7 +144,8 @@ export function runShortcut(combo: string, t: T): boolean {
   }
   const digit = wanted.match(/^mod\+([1-9])$/);
   if (digit) {
-    const { tabs, activate } = useTabs.getState();
+    const { activate, space } = useTabs.getState();
+    const tabs = useTabs.getState().tabs.filter((t) => t.space === space);
     const n = Number(digit[1]);
     const target = n === 9 ? tabs.at(-1) : tabs[n - 1];
     if (target) activate(target.id);

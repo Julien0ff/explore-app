@@ -21,13 +21,28 @@ export type Tab = {
   color?: string | null;
   /** En veille : la webview a été libérée, elle sera recréée à la prochaine activation. */
   asleep?: boolean;
+  /** Une vidéo ou un son audible joue dans l'onglet. */
+  playing?: boolean;
+  /** Espace auquel appartient l'onglet (Perso, Cours…). */
+  space: string;
 };
+
+/** Espace : un groupe d'onglets, avec sa couleur d'accent. */
+export type Space = { id: string; name: string; color: string | null };
 
 type ClosedTab = { url: string; title: string; index: number };
 
 type TabsStore = {
   tabs: Tab[];
   activeId: string;
+  spaces: Space[];
+  /** Espace affiché : seuls ses onglets apparaissent dans la liste. */
+  space: string;
+  setSpace: (id: string) => void;
+  addSpace: (name: string, color: string | null) => string;
+  updateSpace: (id: string, patch: Partial<Omit<Space, 'id'>>) => void;
+  /** Supprime l'espace ; ses onglets rejoignent le premier espace restant. */
+  removeSpace: (id: string) => void;
   closed: ClosedTab[];
   open: (url?: string, opts?: { focus?: boolean; isPrivate?: boolean; after?: string }) => string;
   close: (id: string) => void;
@@ -47,9 +62,31 @@ type TabsStore = {
 };
 
 const STORAGE_KEY = 'explore:tabs';
+const SPACES_KEY = 'explore:spaces';
+const DEFAULT_SPACE: Space = { id: 'perso', name: 'Perso', color: null };
 
-function blank(url: string, isPrivate = false): Tab {
+/** Couleurs proposées pour les espaces. */
+export const SPACE_COLORS = ['#5b95ff', '#a78bfa', '#f472b6', '#fb923c', '#facc15', '#4ade80', '#2dd4bf'];
+
+function loadSpaces(): { spaces: Space[]; space: string } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SPACES_KEY) || 'null') as { spaces: Space[]; space: string } | null;
+    if (saved?.spaces?.length) return { spaces: saved.spaces, space: saved.spaces.some((x) => x.id === saved.space) ? saved.space : saved.spaces[0].id };
+  } catch {
+    /* espaces illisibles : on repart de l'espace par défaut */
+  }
+  return { spaces: [DEFAULT_SPACE], space: DEFAULT_SPACE.id };
+}
+
+const initialSpaces = loadSpaces();
+/** Espace des nouveaux onglets créés avant que le magasin existe (restauration). */
+let currentSpace = initialSpaces.space;
+/** Dernier onglet actif de chaque espace, pour y revenir en changeant d'espace. */
+const lastActive = new Map<string, string>();
+
+function blank(url: string, isPrivate = false, space = currentSpace): Tab {
   return {
+    space,
     id: uid(),
     url,
     title: '',
@@ -68,10 +105,16 @@ function restore(): { tabs: Tab[]; activeId: string } {
   const fallback = blank(NEW_TAB);
   try {
     if (!useSettings.getState().restoreTabs) throw new Error('off');
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as { urls: string[]; titles: string[]; active: number } | null;
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as { urls: string[]; titles: string[]; spaces?: string[]; active: number } | null;
     if (!saved?.urls?.length) throw new Error('vide');
-    const tabs = saved.urls.map((url, i) => ({ ...blank(url), title: saved.titles?.[i] ?? '' }));
-    return { tabs, activeId: tabs[Math.min(saved.active, tabs.length - 1)]?.id ?? tabs[0].id };
+    const known = new Set(initialSpaces.spaces.map((x) => x.id));
+    const tabs = saved.urls.map((url, i) => {
+      const space = saved.spaces?.[i];
+      return { ...blank(url, false, space && known.has(space) ? space : initialSpaces.spaces[0].id), title: saved.titles?.[i] ?? '' };
+    });
+    const active = tabs[Math.min(saved.active, tabs.length - 1)] ?? tabs[0];
+    currentSpace = active.space;
+    return { tabs, activeId: active.id };
   } catch {
     return { tabs: [fallback], activeId: fallback.id };
   }
@@ -81,10 +124,53 @@ const initial = restore();
 
 export const useTabs = create<TabsStore>()((set, get) => ({
   ...initial,
+  spaces: initialSpaces.spaces,
+  space: currentSpace,
   closed: [],
 
+  setSpace(id) {
+    const { spaces, tabs, space, activeId } = get();
+    if (id === space || !spaces.some((x) => x.id === id)) return;
+    lastActive.set(space, activeId);
+    currentSpace = id;
+    const remembered = lastActive.get(id);
+    const target = tabs.find((t) => t.id === remembered && t.space === id) ?? tabs.find((t) => t.space === id);
+    if (target) set({ space: id, activeId: target.id });
+    else {
+      set({ space: id });
+      get().open(NEW_TAB);
+    }
+  },
+
+  addSpace(name, color) {
+    const space: Space = { id: uid(), name: name.trim() || 'Espace', color };
+    set((s) => ({ spaces: [...s.spaces, space] }));
+    get().setSpace(space.id);
+    return space.id;
+  },
+
+  updateSpace(id, patch) {
+    set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  },
+
+  removeSpace(id) {
+    const { spaces } = get();
+    if (spaces.length <= 1) return;
+    const rest = spaces.filter((x) => x.id !== id);
+    const home = rest[0].id;
+    set((s) => ({ spaces: rest, tabs: s.tabs.map((t) => (t.space === id ? { ...t, space: home } : t)) }));
+    if (get().space === id) {
+      currentSpace = home;
+      set({ space: home });
+      const tab = get().tabs.find((t) => t.id === get().activeId);
+      if (tab) set({ activeId: tab.id });
+    }
+  },
+
   open(url = NEW_TAB, { focus = true, isPrivate = false, after } = {}) {
-    const tab = blank(url, isPrivate);
+    // Un onglet ouvert depuis un autre reste dans son espace ; sinon, l'espace affiché.
+    const opener = after ? get().tabs.find((t) => t.id === after) : undefined;
+    const tab = blank(url, isPrivate, opener?.space ?? get().space);
     set((s) => {
       const tabs = [...s.tabs];
       const anchor = after ? tabs.findIndex((t) => t.id === after) : -1;
@@ -110,8 +196,15 @@ export const useTabs = create<TabsStore>()((set, get) => ({
       set({ tabs: [fresh], activeId: fresh.id, closed });
       return;
     }
-    const nextActive = activeId === id ? rest[Math.min(index, rest.length - 1)].id : activeId;
-    set({ tabs: rest, activeId: nextActive, closed });
+    if (activeId !== id) return set({ tabs: rest, activeId, closed });
+    // Onglet voisin dans le même espace ; s'il n'y en a plus, un nouvel onglet dans cet espace.
+    const sameSpace = rest.filter((t) => t.space === tab.space);
+    const after = tabs.slice(index + 1).find((t) => t.space === tab.space);
+    const before = tabs.slice(0, index).reverse().find((t) => t.space === tab.space);
+    const next = after ?? before ?? sameSpace[0];
+    if (next) return set({ tabs: rest, activeId: next.id, closed });
+    const fresh = blank(NEW_TAB, false, tab.space);
+    set({ tabs: [...rest, fresh], activeId: fresh.id, closed });
   },
 
   reopen() {
@@ -122,13 +215,21 @@ export const useTabs = create<TabsStore>()((set, get) => ({
   },
 
   activate(id) {
-    if (get().tabs.some((t) => t.id === id)) set({ activeId: id });
+    const tab = get().tabs.find((t) => t.id === id);
+    if (!tab) return;
+    // Onglet d'un autre espace (palette, lien) : on passe dans son espace.
+    if (tab.space !== get().space) {
+      lastActive.set(get().space, get().activeId);
+      currentSpace = tab.space;
+      set({ space: tab.space, activeId: id });
+    } else set({ activeId: id });
   },
 
   cycle(dir) {
-    const { tabs, activeId } = get();
-    const i = tabs.findIndex((t) => t.id === activeId);
-    set({ activeId: tabs[(i + dir + tabs.length) % tabs.length].id });
+    const { tabs, activeId, space } = get();
+    const list = tabs.filter((t) => t.space === space);
+    const i = list.findIndex((t) => t.id === activeId);
+    if (list.length) set({ activeId: list[(i + dir + list.length) % list.length].id });
   },
 
   move(id, toIndex) {
@@ -180,7 +281,8 @@ export const useTabs = create<TabsStore>()((set, get) => ({
   },
 
   closeOthers(id) {
-    for (const t of get().tabs) if (t.id !== id) get().close(t.id);
+    const space = get().tabs.find((t) => t.id === id)?.space;
+    for (const t of get().tabs) if (t.id !== id && t.space === space) get().close(t.id);
   },
 
   split(dir) {
@@ -231,7 +333,7 @@ export function sleepTab(id: string) {
   const active = tabs.find((t) => t.id === activeId);
   if (!tab?.native || tab.isPrivate || id === activeId || active?.splitWith === id || isInternal(tab.url)) return;
   void native.tabs.close(id);
-  patch(id, { native: false, loading: false, asleep: true, color: null });
+  patch(id, { native: false, loading: false, asleep: true, color: null, playing: false });
   lazy.add(id);
 }
 useTabs.subscribe((s, prev) => {
@@ -241,6 +343,7 @@ useTabs.subscribe((s, prev) => {
     if (partner) wake(partner);
   }
   // Sauvegarde de la session (hors navigation privée).
+  if (s.spaces !== prev.spaces || s.space !== prev.space) localStorage.setItem(SPACES_KEY, JSON.stringify({ spaces: s.spaces, space: s.space }));
   if (s.tabs !== prev.tabs || s.activeId !== prev.activeId) {
     const visible = s.tabs.filter((t) => !t.isPrivate);
     localStorage.setItem(
@@ -248,10 +351,18 @@ useTabs.subscribe((s, prev) => {
       JSON.stringify({
         urls: visible.map((t) => t.url),
         titles: visible.map((t) => t.title),
+        spaces: visible.map((t) => t.space),
         active: Math.max(0, visible.findIndex((t) => t.id === s.activeId)),
       }),
     );
   }
 });
+
+/** Onglets de l'espace affiché, dans l'ordre. */
+export const useSpaceTabs = () => {
+  const tabs = useTabs((s) => s.tabs);
+  const space = useTabs((s) => s.space);
+  return tabs.filter((t) => t.space === space);
+};
 
 export const useActiveTab = () => useTabs((s) => s.tabs.find((t) => t.id === s.activeId)!);

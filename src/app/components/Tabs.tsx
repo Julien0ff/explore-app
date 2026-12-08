@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { Columns, Copy, EyeSlash, LinkBreak, Plus, Rows, SpeakerHigh, SpeakerSlash, X, XSquare } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useSettings, useT } from '../store/settings';
@@ -7,7 +7,50 @@ import { focusAddressBar } from '../lib/actions';
 import { NEW_TAB } from '../lib/url';
 import { useTabTitle } from '../hooks/useTabTitle';
 import { Favicon } from './Favicon';
+import { useTabPreview } from '../hooks/useTabPreview';
 import { useMenu } from '../hooks/useMenu';
+
+/** Son de l'onglet : indique ce qui joue et coupe ou rétablit le son d'un clic. */
+function AudioButton({ tab, size = 13 }: { tab: Tab; size?: number }) {
+  const t = useT();
+  if (!tab.muted && !tab.playing) return null;
+  const toggle = () => {
+    void native.tabs.action(tab.id, { type: 'mute', muted: !tab.muted });
+    useTabs.getState().patch(tab.id, { muted: !tab.muted });
+  };
+  return (
+    <button
+      aria-label={tab.muted ? t('Réactiver le son', 'Unmute') : t('Couper le son', 'Mute')}
+      title={tab.muted ? t('Réactiver le son', 'Unmute') : t('Couper le son', 'Mute')}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        toggle();
+      }}
+      className={`grid size-5 shrink-0 place-items-center rounded hover:bg-hover hover:text-fg ${tab.muted ? 'text-faint' : 'audio-live text-accent'}`}
+    >
+      {tab.muted ? <SpeakerSlash size={size} /> : <SpeakerHigh size={size} weight="fill" />}
+    </button>
+  );
+}
+
+/** Position de l'onglet actif dans la liste verticale, pour le surlignage qui glisse. */
+function useActiveGlider(activeId: string, count: number) {
+  const list = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      const next = el ? { top: el.offsetTop, height: el.offsetHeight } : null;
+      setBox((old) => (old && next && old.top === next.top && old.height === next.height ? old : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (list.current) observer.observe(list.current);
+    return () => observer.disconnect();
+  }, [activeId, count]);
+  return { list, box };
+}
 
 function useTabMenu() {
   const t = useT();
@@ -117,40 +160,53 @@ function NewTabButton({ compact }: { compact?: boolean }) {
 
 /** Liste verticale (barre latérale). */
 export function TabColumn({ collapsed }: { collapsed: boolean }) {
-  const { tabs, activeId, activate, close } = useTabs();
+  const { tabs: allTabs, activeId, activate, close, space } = useTabs();
+  const tabs = allTabs.filter((tab) => tab.space === space);
   const title = useTabTitle();
   const menu = useTabMenu();
   const drag = useDragReorder();
   const t = useT();
+  const preview = useTabPreview('y');
+  const { list: tabList, box: glide } = useActiveGlider(activeId, tabs.length);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2" role="tablist" aria-orientation="vertical" data-drag="soft">
-      {tabs.map((tab, i) => {
+    <div ref={tabList} className="relative flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2" role="tablist" aria-orientation="vertical" data-drag="soft">
+      {/* Surlignage de l'onglet actif : un seul, qui glisse d'un onglet à l'autre. */}
+      {glide && (
+        <div aria-hidden className="tab-glider pointer-events-none absolute right-2 left-2 rounded-ctl bg-raised" style={{ transform: `translateY(${glide.top}px)`, height: glide.height }}>
+          <span className="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-accent" />
+        </div>
+      )}
+      {tabs.map((tab) => {
         const active = tab.id === activeId;
         const partner = tab.splitWith && tab.splitWith === activeId;
         return (
           <div key={tab.id} className="relative">
-            {drag.overIndex === i && drag.dragId && <div className="absolute -top-px right-1 left-1 h-0.5 rounded bg-accent" />}
+            {drag.overIndex === allTabs.indexOf(tab) && drag.dragId && <div className="absolute -top-px right-1 left-1 h-0.5 rounded bg-accent" />}
             <div
               role="tab"
               aria-selected={active}
               data-asleep={tab.asleep ? '' : undefined}
               tabIndex={active ? 0 : -1}
               title={tab.url}
-              onMouseDown={(e) => e.button === 0 && activate(tab.id)}
+              onMouseDown={(e) => {
+                preview.hide();
+                if (e.button === 0) activate(tab.id);
+              }}
+              {...preview.bind(tab)}
               onAuxClick={(e) => e.button === 1 && close(tab.id)}
               onContextMenu={(e) => menu.openFor(e, tab)}
-              {...drag.bind(tab, i, 'y')}
+              {...drag.bind(tab, allTabs.indexOf(tab), 'y')}
               className={`tab-in group relative flex h-8 items-center gap-2.5 rounded-ctl px-2.5 transition-colors duration-150 ${
-                active ? 'bg-raised text-fg' : partner ? 'bg-raised/50 text-fg' : 'text-muted hover:bg-hover hover:text-fg'
+                active ? (glide ? 'text-fg' : 'bg-raised text-fg') : partner ? 'bg-raised/50 text-fg' : 'text-muted hover:bg-hover hover:text-fg'
               } ${drag.dragId === tab.id ? 'opacity-40' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
             >
-              {active && <span className="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-accent" />}
+              {active && !glide && <span className="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-accent" />}
               <Favicon url={tab.url} loading={tab.loading} isPrivate={tab.isPrivate} />
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1 truncate">{title(tab)}</span>
-                  {tab.muted && <SpeakerSlash size={13} className="text-faint" />}
+                  <AudioButton tab={tab} />
                   {tab.splitWith && <Columns size={13} className="text-faint" />}
                   <button
                     aria-label={t("Fermer l'onglet", 'Close tab')}
@@ -170,22 +226,25 @@ export function TabColumn({ collapsed }: { collapsed: boolean }) {
         <NewTabButton compact={collapsed} />
       </div>
       {menu.node}
+      {!drag.dragId && preview.node}
     </div>
   );
 }
 
 /** Bande horizontale (onglets en haut ou en bas). */
 export function TabStrip() {
-  const { tabs, activeId, activate, close } = useTabs();
+  const { tabs: allTabs, activeId, activate, close, space } = useTabs();
+  const tabs = allTabs.filter((tab) => tab.space === space);
   const title = useTabTitle();
   const menu = useTabMenu();
   const drag = useDragReorder();
   const t = useT();
   const dense = tabs.length > 12;
+  const preview = useTabPreview('x');
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-px overflow-x-auto px-1" role="tablist">
-      {tabs.map((tab, i) => {
+      {tabs.map((tab) => {
         const active = tab.id === activeId;
         return (
           <div
@@ -194,20 +253,25 @@ export function TabStrip() {
             aria-selected={active}
             data-asleep={tab.asleep ? '' : undefined}
             title={title(tab)}
-            onMouseDown={(e) => e.button === 0 && activate(tab.id)}
+            onMouseDown={(e) => {
+              preview.hide();
+              if (e.button === 0) activate(tab.id);
+            }}
+            {...preview.bind(tab)}
             onAuxClick={(e) => e.button === 1 && close(tab.id)}
             onContextMenu={(e) => menu.openFor(e, tab)}
-            {...drag.bind(tab, i, 'x')}
+            {...drag.bind(tab, allTabs.indexOf(tab), 'x')}
             className={`tab-in-x group relative flex h-7 min-w-0 items-center gap-2 rounded-ctl px-2 transition-colors duration-150 ${
               dense ? 'w-9 shrink-0 justify-center' : 'max-w-52 min-w-24 flex-1'
             } ${active ? 'bg-raised text-fg' : 'text-muted hover:bg-hover hover:text-fg'} ${drag.dragId === tab.id ? 'opacity-40' : ''}`}
           >
-            {drag.overIndex === i && drag.dragId && <span className="absolute top-1 bottom-1 -left-px w-0.5 rounded bg-accent" />}
+            {drag.overIndex === allTabs.indexOf(tab) && drag.dragId && <span className="absolute top-1 bottom-1 -left-px w-0.5 rounded bg-accent" />}
             {active && <span className="absolute right-2 bottom-0 left-2 h-0.5 rounded-full bg-accent" />}
             <Favicon url={tab.url} loading={tab.loading} isPrivate={tab.isPrivate} />
             {!dense && (
               <>
                 <span className="min-w-0 flex-1 truncate">{title(tab)}</span>
+                <AudioButton tab={tab} size={12} />
                 {tab.isPrivate && <EyeSlash size={12} className="text-faint" />}
                 <button
                   aria-label={t("Fermer l'onglet", 'Close tab')}
@@ -224,6 +288,7 @@ export function TabStrip() {
       })}
       <NewTabButton compact />
       {menu.node}
+      {!drag.dragId && preview.node}
     </div>
   );
 }

@@ -75,6 +75,10 @@ export type Settings = {
   discordPresence: boolean;
   savePasswords: boolean;
   ambient: boolean;
+  /** Page web présentée en carte, détachée du cadre de la fenêtre. */
+  cardLayout: boolean;
+  /** Barre d'adresse : le domaine seul, centré ; l'adresse complète au survol et au clic. */
+  compactAddress: boolean;
   cloudSync: boolean;
   restoreTabs: boolean;
   /** Minutes d'inactivité avant de mettre un onglet en veille (0 : jamais). */
@@ -105,6 +109,8 @@ export const DEFAULT_SETTINGS: Settings = {
   discordPresence: true,
   savePasswords: true,
   ambient: true,
+  cardLayout: true,
+  compactAddress: true,
   cloudSync: true,
   restoreTabs: true,
   sleepAfter: 30,

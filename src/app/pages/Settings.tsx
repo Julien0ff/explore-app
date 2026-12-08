@@ -232,6 +232,12 @@ export default function SettingsPage({ section: initial }: { section: string | n
             <Row label={t('Éclairage ambiant', 'Ambient lighting')} hint={t('Teinte la fenêtre de la couleur du site affiché (et du halo des vidéos YouTube).', 'Tints the window with the colour of the site you are viewing (and the glow of YouTube videos).')}>
               <Switch checked={s.ambient} onChange={(ambient) => s.set({ ambient })} label={t('Éclairage ambiant', 'Ambient lighting')} />
             </Row>
+            <Row label={t('Page en carte', 'Page as a card')} hint={t('Détache la page du cadre de la fenêtre, avec une marge où l’éclairage ambiant s’étale.', 'Lifts the page off the window frame, with a margin where the ambient light spreads.')}>
+              <Switch checked={s.cardLayout} onChange={(cardLayout) => s.set({ cardLayout })} label={t('Page en carte', 'Page as a card')} />
+            </Row>
+            <Row label={t('Adresse compacte', 'Compact address')} hint={t('N’affiche que le domaine, centré ; l’adresse complète au survol et au clic.', 'Shows only the domain, centred; the full address on hover and click.')}>
+              <Switch checked={s.compactAddress} onChange={(compactAddress) => s.set({ compactAddress })} label={t('Adresse compacte', 'Compact address')} />
+            </Row>
             <div className="border-b border-line py-3.5">
               <div className="mb-3 text-fg">{t('Position des onglets', 'Tab position')}</div>
               <LayoutPicker

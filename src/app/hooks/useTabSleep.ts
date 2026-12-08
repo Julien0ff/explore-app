@@ -41,3 +41,25 @@ export function useTabSleep() {
     return () => window.clearInterval(timer);
   }, [minutes]);
 }
+
+const AUDIO_EVERY_MS = 2500;
+
+/** Repère les onglets qui jouent du son, pour l'indicateur de la liste d'onglets. */
+export function useTabAudio() {
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      for (const tab of useTabs.getState().tabs) {
+        if (!tab.native) continue;
+        void native.tabs.playing(tab.id).then(
+          (playing) => {
+            const now = useTabs.getState().tabs.find((t) => t.id === tab.id);
+            if (now && !!now.playing !== playing) useTabs.getState().patch(tab.id, { playing });
+          },
+          () => undefined,
+        );
+      }
+    }, AUDIO_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+}

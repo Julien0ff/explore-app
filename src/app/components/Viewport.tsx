@@ -4,6 +4,7 @@ import { capture, native, type TabRect } from '../native';
 import { useT } from '../store/settings';
 import { useTabs, type Tab } from '../store/tabs';
 import { useUi, useWebCovered } from '../store/ui';
+import { useThumbs } from '../store/thumbs';
 import { internalPage, isInternal } from '../lib/url';
 import { NewTab } from '../pages/NewTab';
 
@@ -110,7 +111,10 @@ function useFrozenPanes(covered: boolean, ids: string[]) {
         capture.take(id, false),
         new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('trop lent')), FREEZE_TIMEOUT_MS)),
       ])
-        .then((png) => [id, URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }))] as const)
+        .then((png) => {
+          void useThumbs.getState().save(id, png);
+          return [id, URL.createObjectURL(new Blob([png as BlobPart], { type: 'image/png' }))] as const;
+        })
         .catch(() => null);
     void Promise.all(idsKey ? idsKey.split(',').map(take) : []).then((entries) => {
       const fresh = Object.fromEntries(entries.filter((e) => e !== null));
@@ -193,7 +197,7 @@ export function Viewport() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-base">
       {findOpen && active.native && !isInternal(active.url) && <FindBar tabId={active.id} />}
-      <div ref={root} data-viewport className={`flex min-h-0 flex-1 ${dir === 'column' ? 'flex-col' : 'flex-row'}`}>
+      <div ref={root} data-viewport className={`page-card flex min-h-0 flex-1 ${dir === 'column' ? 'flex-col' : 'flex-row'}`}>
         {panes.map((tab, i) => (
           <div key={tab.id} className="contents">
             {i === 1 && (

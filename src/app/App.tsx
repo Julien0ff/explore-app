@@ -5,7 +5,8 @@ import { useTabs } from './store/tabs';
 import { useWindowDrag } from './hooks/useWindowDrag';
 import { useNativeEvents } from './hooks/useNativeEvents';
 import { useAmbient } from './hooks/useAmbient';
-import { useTabSleep } from './hooks/useTabSleep';
+import { useTabAudio, useTabSleep } from './hooks/useTabSleep';
+import { useThumbCapture } from './hooks/useThumbs';
 import { TabColumn, TabStrip } from './components/Tabs';
 import { Toolbar } from './components/Toolbar';
 import { Viewport } from './components/Viewport';
@@ -16,7 +17,7 @@ import { AuthDialog } from './components/AuthDialog';
 import { CaptureDialog } from './components/CaptureDialog';
 import { Onboarding } from './components/Onboarding';
 import { WindowControls } from './components/WindowControls';
-import { Compass } from './components/Compass';
+import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { isInternal, NEW_TAB } from './lib/url';
 
 function Sidebar({ side }: { side: 'left' | 'right' }) {
@@ -65,12 +66,7 @@ function Sidebar({ side }: { side: 'left' | 'right' }) {
       <TabColumn collapsed={sidebarCollapsed} />
 
       <div className={`flex shrink-0 items-center gap-1 border-t border-line p-2 ${sidebarCollapsed ? 'flex-col' : ''}`} data-drag="soft">
-        {!sidebarCollapsed && (
-          <div className="flex flex-1 items-center gap-2 px-1 text-faint">
-            <Compass size={14} />
-            <span>Explore</span>
-          </div>
-        )}
+        <SpaceSwitcher vertical={sidebarCollapsed} />
         <button className="btn-icon" title={t('Nouvel onglet privé', 'New private tab')} onClick={() => open(NEW_TAB, { isPrivate: true })}>
           <EyeSlash size={15} />
         </button>
@@ -96,13 +92,21 @@ export function App() {
   useWindowDrag();
   useAmbient();
   useTabSleep();
-  const { tabPosition, windowStyle, showBookmarksBar, ambient } = useSettings();
+  useTabAudio();
+  useThumbCapture();
+  const { tabPosition, windowStyle, showBookmarksBar, ambient, cardLayout } = useSettings();
   // Éclairage ambiant : couleur de la page web affichée (pas des pages internes).
   const ambientColor = useTabs((s) => {
     const tab = s.tabs.find((x) => x.id === s.activeId);
     return ambient && tab && !isInternal(tab.url) ? (tab.color ?? null) : null;
   });
   const vertical = tabPosition === 'left' || tabPosition === 'right';
+  // Chaque espace peut avoir sa couleur d'accent.
+  const spaceColor = useTabs((s) => s.spaces.find((x) => x.id === s.space)?.color ?? null);
+  const rootStyle = {
+    ...(ambient ? { '--ambient': ambientColor ?? 'var(--base)' } : {}),
+    ...(spaceColor ? { '--accent': spaceColor, '--accent-soft': `color-mix(in oklab, ${spaceColor} 17%, transparent)` } : {}),
+  } as React.CSSProperties;
 
   // Où placer les boutons de fenêtre selon la disposition.
   const toolbarControls: 'start' | 'end' | null =
@@ -111,6 +115,7 @@ export function App() {
   const strip = (
     <div className={`flex h-10 shrink-0 items-center bg-surface ${tabPosition === 'top' ? 'border-b' : 'border-t'} border-line`} data-drag>
       {tabPosition === 'top' && <WindowControls side="start" />}
+      <SpaceSwitcher bare />
       <TabStrip />
       {tabPosition === 'top' && <WindowControls side="end" />}
     </div>
@@ -120,8 +125,8 @@ export function App() {
     <div
       className="relative flex h-full w-full"
       data-ambient={ambient ? '' : undefined}
-      // Sans couleur, on revient en douceur à la teinte de base plutôt que d'un coup.
-      style={ambient ? ({ '--ambient': ambientColor ?? 'var(--base)' } as React.CSSProperties) : undefined}
+      // Sans couleur ambiante, retour en douceur à la teinte de base plutôt que d'un coup.
+      style={rootStyle}
     >
       {ambient && <div className="ambient-glow" data-lit={ambientColor ? '' : undefined} aria-hidden />}
       {vertical && <Sidebar side={tabPosition} />}
@@ -129,7 +134,7 @@ export function App() {
         {tabPosition === 'top' && strip}
         <Toolbar controls={toolbarControls} />
         {showBookmarksBar && <BookmarksBar />}
-        <div className="flex min-h-0 flex-1 border-t border-line">
+        <div className={`flex min-h-0 flex-1 ${cardLayout ? 'card-host' : 'border-t border-line'}`}>
           <Viewport />
           <SidePanel />
         </div>

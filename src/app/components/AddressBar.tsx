@@ -98,12 +98,13 @@ export function AddressBar() {
   };
 
   const display = splitForDisplay(tab.url);
+  const compact = useSettings((x) => x.compactAddress);
   const internal = isInternal(tab.url);
 
   return (
     <div className="relative min-w-0 flex-1">
       <div
-        className={`flex h-8 items-center gap-2 rounded-ctl border px-2.5 transition-colors ${
+        className={`group/address flex h-8 items-center gap-2 rounded-ctl border px-2.5 transition-colors ${
           editing ? 'border-accent bg-base' : 'border-transparent bg-raised hover:bg-hover'
         }`}
       >
@@ -158,13 +159,14 @@ export function AddressBar() {
             className="absolute inset-0 w-full bg-transparent text-fg outline-none placeholder:text-faint"
           />
           {!editing && (
-            <div className="pointer-events-none absolute inset-0 flex items-center truncate">
+            <div className={`pointer-events-none absolute inset-0 flex items-center truncate ${compact ? 'justify-center' : ''}`}>
               {tab.url === NEW_TAB ? (
                 <span className="text-faint">{t('Rechercher ou saisir une adresse', 'Search or enter an address')}</span>
               ) : (
                 <>
                   <span className="text-fg">{display.host}</span>
-                  <span className="truncate text-faint">{display.rest}</span>
+                  {/* Adresse compacte : le chemin n'apparaît qu'au survol (et en entier au clic). */}
+                  <span className={`truncate text-faint ${compact ? 'max-w-0 opacity-0 transition-all duration-200 group-hover/address:max-w-[60%] group-hover/address:opacity-100' : ''}`}>{display.rest}</span>
                 </>
               )}
             </div>

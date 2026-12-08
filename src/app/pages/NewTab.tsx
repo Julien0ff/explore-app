@@ -50,6 +50,7 @@ function Clock() {
 export function NewTab({ tabId }: { tabId: string }) {
   const t = useT();
   const s = useSettings();
+  const aurora = useTabs((x) => [...x.tabs].reverse().find((tab) => tab.color)?.color) ?? 'var(--accent)';
   const go = useTabs((x) => x.go);
   const ask = useUi((x) => x.ask);
   const shield = useShield();
@@ -154,7 +155,9 @@ export function NewTab({ tabId }: { tabId: string }) {
   };
 
   return (
-    <div className="relative min-h-full">
+    <div className="relative min-h-full" style={{ '--aurora': aurora } as React.CSSProperties}>
+      {/* Dégradé lent, teinté par le dernier site visité (sinon l'accent). */}
+      <div className="newtab-aurora" aria-hidden />
       <Graticule />
       <div className="stagger relative mx-auto flex min-h-full max-w-[680px] flex-col px-8 pt-[14vh] pb-10">
         {on('clock') && <Clock />}
@@ -185,14 +188,14 @@ export function NewTab({ tabId }: { tabId: string }) {
                 title={link.url}
                 className="group flex flex-col items-center gap-2 rounded-panel py-2 text-muted hover:text-fg"
               >
-                <span className="flex size-12 items-center justify-center rounded-panel bg-surface ring-1 ring-line transition-colors group-hover:ring-line-strong">
-                  <Favicon url={link.url} size={22} />
+                <span className="quick-tile flex size-14 items-center justify-center rounded-[14px] bg-surface/80 ring-1 ring-line backdrop-blur-sm group-hover:ring-line-strong">
+                  <Favicon url={link.url} size={26} />
                 </span>
                 <span className="max-w-full truncate px-1">{link.title}</span>
               </button>
             ))}
             <button onClick={addLink} className="flex flex-col items-center gap-2 rounded-panel py-2 text-faint hover:text-fg">
-              <span className="flex size-12 items-center justify-center rounded-panel border border-dashed border-line-strong">
+              <span className="flex size-14 items-center justify-center rounded-[14px] border border-dashed border-line-strong">
                 <Plus size={18} />
               </span>
               <span>{t('Ajouter', 'Add')}</span>
