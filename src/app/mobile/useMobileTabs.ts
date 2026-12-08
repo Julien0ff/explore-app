@@ -81,7 +81,12 @@ export function useMobileTabs() {
       if (!alive) return fns.forEach((off) => off());
       offs = fns;
     });
-    void tabsMobile.insets().then(applyInsets);
+    // Barres système : demandées tout de suite, puis de nouveau un peu plus tard et à chaque
+    // changement de taille (le premier passage des insets peut arriver après le démarrage).
+    const askInsets = () => void tabsMobile.insets().then(applyInsets);
+    askInsets();
+    const later = [300, 1200].map((ms) => window.setTimeout(askInsets, ms));
+    window.addEventListener('resize', askInsets);
 
     // Page montrée : celle de l'onglet actif. Avant de le quitter, sa miniature.
     let shown: string | undefined;
@@ -124,6 +129,8 @@ export function useMobileTabs() {
     return () => {
       alive = false;
       offs.forEach((off) => off());
+      later.forEach((t) => window.clearTimeout(t));
+      window.removeEventListener('resize', askInsets);
       unsubscribe();
       unTheme();
       scheme.removeEventListener('change', pushChrome);

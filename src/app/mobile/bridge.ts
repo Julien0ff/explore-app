@@ -68,8 +68,10 @@ export const tabsMobile = {
   /** Fond de la barre d'état et couleur de ses icônes. */
   chrome: (color: string, light: boolean) => call<void>(plugin('chrome'), { color, light }),
   insets: () => call<Insets | undefined>(plugin('insets'), {}),
-  /** Même chose que le retour Android : page précédente du site, sinon évènement `back` pour l'interface. */
-  back: () => call<void>(plugin('back'), {}),
+  /** Bouton retour de l'îlot : page précédente du site. Faux s'il n'y en a pas (l'interface décide alors). */
+  back: () => call<{ handled: boolean } | undefined>(plugin('back'), { fromUi: true }).then((r) => r?.handled ?? false),
+  /** Zone où les sites sont floutés, sous l'interface (Android 12 et plus). */
+  glass: (zone: UiLayout) => call<void>(plugin('glass'), zone),
   /** Passe l'app en arrière-plan (retour Android sans rien à fermer). */
   minimize: () => call<void>(plugin('minimize'), {}),
   async on<K extends keyof TabEvents>(event: K, cb: (payload: TabEvents[K]) => void): Promise<() => void> {

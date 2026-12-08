@@ -40,6 +40,7 @@ export function MobileApp() {
       setUi: tabsMobile.setUi,
       render: setView,
       measurePill: () => document.querySelector<HTMLElement>('.m-pill-measure')?.offsetWidth ?? 140,
+      glass: (zone) => void tabsMobile.glass(zone),
     })
   );
   // Une boîte de dialogue (réglages, raccourcis) a besoin de tout l'écran, comme une page interne.
@@ -63,29 +64,37 @@ export function MobileApp() {
 
   useEffect(() => bar.setPage(page), [bar, page]);
 
+  /** Retour que le site n'a pas pris (début de l'historique, page interne) ; `button` : celui de l'îlot. */
+  const runBack = useCallback(
+    (button: boolean) => {
+      const store = useTabs.getState();
+      const tab = store.tabs.find((t) => t.id === store.activeId);
+      if (!tab) return;
+      const opener = openers.get(tab.id) ?? null;
+      switch (backAction({ panel: panelRef.current !== null, tab, opener, button })) {
+        case 'closePanel':
+          return closePanel();
+        case 'closeTab':
+          if (opener && store.tabs.some((t) => t.id === opener)) store.activate(opener);
+          return store.close(tab.id);
+        case 'home':
+          return store.load(tab.id, NEW_TAB);
+        case 'minimize':
+          return void tabsMobile.minimize();
+        case 'none':
+          return;
+      }
+    },
+    [closePanel]
+  );
+
   useEffect(() => {
     let alive = true;
     let offs: (() => void)[] = [];
     void Promise.all([
       tabsMobile.on('scroll', ({ id, direction, atTop }) => id === useTabs.getState().activeId && bar.dispatch({ type: 'scroll', direction, atTop })),
       tabsMobile.on('loaded', ({ id }) => id === useTabs.getState().activeId && bar.dispatch({ type: 'loaded' })),
-      tabsMobile.on('back', () => {
-        const store = useTabs.getState();
-        const tab = store.tabs.find((t) => t.id === store.activeId);
-        if (!tab) return;
-        const opener = openers.get(tab.id) ?? null;
-        switch (backAction({ panel: panelRef.current !== null, tab, opener })) {
-          case 'closePanel':
-            return closePanel();
-          case 'closeTab':
-            if (opener && store.tabs.some((t) => t.id === opener)) store.activate(opener);
-            return store.close(tab.id);
-          case 'home':
-            return store.load(tab.id, NEW_TAB);
-          case 'minimize':
-            return void tabsMobile.minimize();
-        }
-      }),
+      tabsMobile.on('back', () => runBack(false)),
     ]).then((fns) => {
       if (!alive) return fns.forEach((off) => off());
       offs = fns;
@@ -94,7 +103,7 @@ export function MobileApp() {
       alive = false;
       offs.forEach((off) => off());
     };
-  }, [bar, closePanel]);
+  }, [bar, runBack]);
 
   const go = (input: string) => {
     useTabs.getState().go(active.id, input);
@@ -109,12 +118,16 @@ export function MobileApp() {
   const showTabs = () => void captureThumb(active.id).finally(() => openPanel('grid'));
   const swipe = (step: 1 | -1) => useTabs.getState().cycle(step);
   const host = pageLabel(active.url) ?? splitForDisplay(active.url).host;
+  // Sur une page interne sans rien derrière (l'accueil), le bouton retour n'a rien à faire.
+  const backIdle = view.page && backAction({ panel: false, tab: active, opener: openers.get(active.id) ?? null, button: true }) === 'none';
 
   return (
     <>
       {view.page && (
         <div className="m-page">
           <InternalPage tab={active} />
+          {/* Le bas de la page se floute sous l'îlot. */}
+          <div className="m-page-glass" aria-hidden />
         </div>
       )}
       {view.state === 'sheet' && view.visible && panel === 'sheet' && (
@@ -135,7 +148,8 @@ export function MobileApp() {
           growing={view.growing}
           docked={view.page}
           pillWidth={view.pillWidth}
-          onBack={() => void tabsMobile.back()}
+          backIdle={backIdle}
+          onBack={() => void tabsMobile.back().then((handled) => !handled && runBack(true))}
           onAddress={() => openPanel('sheet')}
           onTabs={showTabs}
           onMenu={() => openPanel('menu')}

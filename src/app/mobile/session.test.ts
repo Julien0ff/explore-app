@@ -22,6 +22,11 @@ describe('backAction', () => {
       })
     ).toBe('minimize'));
   it('passe en arrière-plan au début de l’historique d’un site', () => expect(backAction({ panel: false, tab: site, opener: null })).toBe('minimize'));
+  it('le bouton retour de l’îlot ne met jamais l’app en arrière-plan', () => {
+    expect(backAction({ panel: false, tab: site, opener: null, button: true })).toBe('home');
+    expect(backAction({ panel: false, tab: { url: 'explore://newtab' }, opener: null, button: true })).toBe('none');
+    expect(backAction({ panel: false, tab: { url: 'explore://settings' }, opener: null, button: true })).toBe('home');
+  });
 });
 
 describe('toSleep', () => {

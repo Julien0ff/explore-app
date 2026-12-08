@@ -1,18 +1,28 @@
 package com.explore.tabs
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ComposeShader
+import android.graphics.LinearGradient
+import android.graphics.RectF
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.net.Uri
+import android.os.Build
 import android.os.Message
 import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
+import androidx.annotation.RequiresApi
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -67,6 +77,12 @@ class ActionArgs {
 }
 
 @InvokeArg
+class BackArgs {
+  /** Bouton retour de l'îlot : sans page précédente, on n'avertit pas l'interface (elle décide elle-même). */
+  var fromUi: Boolean = false
+}
+
+@InvokeArg
 class ChromeArgs {
   /** Couleur de fond du thème (#rrggbb), sous la barre d'état. */
   lateinit var color: String
@@ -74,7 +90,10 @@ class ChromeArgs {
   var light: Boolean = false
 }
 
-/** Place de l'interface : plein écran, ou un cadre ancré en bas (îlot, pastille). Valeurs en px CSS. */
+/**
+ * Place de l'interface : plein écran, ou un cadre ancré en bas (îlot, pastille). Valeurs en px CSS.
+ * Sert aussi au flou des sites (commande glass), avec le mode « none » : pas de flou.
+ */
 @InvokeArg
 class UiLayout {
   lateinit var mode: String
@@ -93,6 +112,14 @@ private const val SCROLL_STEP = 24f
 private const val THUMB_WIDTH = 360
 private const val PRIVATE_PROFILE = "explore-private"
 private const val NIGHT = "#0d1426"
+/** Flou des sites sous l'îlot ou la pastille (px CSS) : rayon, fondu des bords, durée du passage de l'un à l'autre. */
+private const val BLUR_RADIUS = 18f
+private const val BLUR_FEATHER = 22f
+private const val BLUR_MS = 240L
+/** Espace entre le bas du site et l'îlot (px CSS). */
+private const val ISLAND_GAP = 8f
+/** Après un changement de hauteur du site, ses défilements (recalage du bas de page) ne comptent pas. */
+private const val RESIZE_QUIET_MS = 400L
 
 /** Un onglet : sa WebView, dans un cadre « tirer pour recharger ». */
 private class Site(val id: String, val view: WebView, val frame: SwipeRefreshLayout, val incognito: Boolean)
@@ -124,6 +151,13 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   private var fullscreenDone: WebChromeClient.CustomViewCallback? = null
   private val density get() = activity.resources.displayMetrics.density
   private val privateProfiles by lazy { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }
+  /** Flou demandé (îlot, pastille, plein écran) et zone floutée actuelle, en px dans le calque des sites. */
+  private var glassTarget: UiLayout? = null
+  private var glassZone: RectF? = null
+  private var glassAnim: ValueAnimator? = null
+  /** Place gardée sous les sites (px) : celle de l'îlot ; 0 avec la pastille (le site prend tout l'écran). */
+  private var siteBottom = 0
+  private var quietUntil = 0L
 
   override fun load(webView: WebView) {
     ui = webView
@@ -163,30 +197,45 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       insets
     }
     root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
-      if (r - l != or_ - ol || b - t != ob - ot) root.post { applyLayout() }
+      if (r - l != or_ - ol || b - t != ob - ot) root.post {
+        applyLayout()
+        glassTarget?.let { setGlass(it, animate = false) }
+      }
     }
 
     (activity as? ComponentActivity)?.onBackPressedDispatcher?.addCallback(activity, object : OnBackPressedCallback(true) {
-      override fun handleOnBackPressed() = goBack()
+      override fun handleOnBackPressed() {
+        goBack(fromUi = false)
+      }
     })
   }
 
-  /** Retour Android (ou bouton retour de l'îlot) : historique du site, sinon l'interface décide. */
-  private fun goBack() {
-    if (fullscreen != null) return exitFullscreen()
+  /**
+   * Retour Android (ou bouton retour de l'îlot) : historique du site, sinon l'interface décide.
+   * Rend vrai si le retour a été fait ici (page précédente, sortie du plein écran vidéo).
+   */
+  private fun goBack(fromUi: Boolean): Boolean {
+    if (fullscreen != null) {
+      exitFullscreen()
+      return true
+    }
     val site = active?.let { tabs[it] }
-    when (BackRoute.decide(layout.mode, site?.view?.canGoBack() == true)) {
-      BackRoute.SITE_BACK -> site?.view?.goBack()
-      BackRoute.TO_UI -> trigger("back", JSObject())
+    return when (BackRoute.decide(layout.mode, site?.view?.canGoBack() == true)) {
+      BackRoute.SITE_BACK -> {
+        site?.view?.goBack()
+        true
+      }
+      BackRoute.TO_UI -> {
+        if (!fromUi) trigger("back", JSObject())
+        false
+      }
     }
   }
 
   @Command
   fun back(invoke: Invoke) {
-    activity.runOnUiThread {
-      goBack()
-      invoke.resolve()
-    }
+    val args = invoke.parseArgs(BackArgs::class.java)
+    activity.runOnUiThread { invoke.resolve(JSObject().put("handled", goBack(args.fromUi))) }
   }
 
   override fun onPause() {
@@ -202,33 +251,161 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     return JSObject().put("top", css(insetTop)).put("bottom", css(insetBottom)).put("left", css(insetLeft)).put("right", css(insetRight))
   }
 
+  /** Barres système lues sur la fenêtre (au cas où l'interface demande avant le premier passage des insets). */
+  private fun readInsets() {
+    val insets = ViewCompat.getRootWindowInsets(root) ?: return
+    val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+    insetTop = bars.top
+    insetBottom = bars.bottom
+    insetLeft = bars.left
+    insetRight = bars.right
+  }
+
+  /** Cadre de l'îlot ou de la pastille dans la vue racine (px), null en plein écran. */
+  private fun overlayRect(l: UiLayout): RectF? {
+    if (l.mode != "overlay") return null
+    val px = { v: Double -> (v * density).toInt() }
+    // Cadre de l'îlot : toute la largeur moins les marges, sans dépasser `frame` (paysage), centré.
+    val usable = root.width - insetLeft - insetRight
+    val frameWidth = minOf(usable - 2 * px(l.margin), px(l.frame)).coerceAtLeast(0)
+    val side = (usable - frameWidth) / 2
+    val bottom = (root.height - px(l.bottom) - insetBottom).toFloat()
+    val top = bottom - px(l.height)
+    return if (l.anchor == "bottom-right") {
+      val right = (root.width - side - insetRight).toFloat()
+      RectF(right - px(l.width ?: l.height), top, right, bottom)
+    } else {
+      val left = (insetLeft + side).toFloat()
+      RectF(left, top, left + frameWidth, bottom)
+    }
+  }
+
   /** Taille et position de la vue de l'interface, d'après la dernière demande et les barres système. */
   private fun applyLayout() {
     if (!::ui.isInitialized || !::root.isInitialized) return
-    val l = layout
-    val params = if (l.mode == "full") {
+    val rect = overlayRect(layout)
+    ui.layoutParams = if (rect == null) {
       FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
         bottomMargin = insetIme
       }
     } else {
-      val px = { v: Double -> (v * density).toInt() }
-      // Cadre de l'îlot : toute la largeur moins les marges, sans dépasser `frame` (paysage), centré.
-      val usable = root.width - insetLeft - insetRight
-      val frameWidth = minOf(usable - 2 * px(l.margin), px(l.frame)).coerceAtLeast(0)
-      val side = (usable - frameWidth) / 2
-      if (l.anchor == "bottom-right") {
-        FrameLayout.LayoutParams(px(l.width ?: l.height), px(l.height), Gravity.BOTTOM or Gravity.END).apply {
-          rightMargin = side + insetRight
-          bottomMargin = px(l.bottom) + insetBottom
-        }
-      } else {
-        FrameLayout.LayoutParams(frameWidth, px(l.height), Gravity.BOTTOM or Gravity.START).apply {
-          leftMargin = insetLeft + side
-          bottomMargin = px(l.bottom) + insetBottom
-        }
+      FrameLayout.LayoutParams(rect.width().toInt(), rect.height().toInt(), Gravity.TOP or Gravity.START).apply {
+        leftMargin = rect.left.toInt()
+        topMargin = rect.top.toInt()
       }
     }
-    ui.layoutParams = params
+  }
+
+  /**
+   * Bas des sites : avec l'îlot, le site s'arrête au-dessus (ses barres fixées en bas restent touchables,
+   * comme avec la barre de Chrome) ; avec la pastille ou sous un panneau (flouté), il prend tout l'écran.
+   * Pages internes : inchangé (le site est caché).
+   */
+  private fun placeSites(l: UiLayout) {
+    val bottom = when {
+      l.mode == "full" -> 0
+      l.mode == "overlay" && l.anchor == "bottom-right" -> 0
+      l.mode == "overlay" -> overlayRect(l)?.let { (root.height - it.top + ISLAND_GAP * density).toInt() } ?: 0
+      else -> return
+    }
+    if (bottom == siteBottom) return
+    siteBottom = bottom
+    quietUntil = System.currentTimeMillis() + RESIZE_QUIET_MS
+    (sites.layoutParams as? FrameLayout.LayoutParams)?.let {
+      it.bottomMargin = bottom
+      sites.layoutParams = it
+    }
+  }
+
+  /**
+   * Zone floutée des sites (px, dans le calque des sites) : sous l'îlot (sous le bord du site),
+   * autour de la pastille, ou tout l'écran sous un panneau. null : pas de flou.
+   */
+  private fun glassZoneFor(l: UiLayout): RectF? {
+    val f = BLUR_FEATHER * density
+    val w = root.width.toFloat()
+    val h = root.height.toFloat()
+    val zone = when (l.mode) {
+      "full" -> RectF(-f, -f, w + f, h + f)
+      "overlay" -> overlayRect(l)?.let { r ->
+        if (l.anchor == "bottom-right") r
+        else {
+          // Le fondu s'arrête au bord du site : rien n'y est flouté (ses barres du bas restent lisibles).
+          // La zone sert de point de départ quand l'îlot se rétracte : le site, qui reprend alors tout
+          // l'écran, apparaît flouté sous l'îlot, puis le flou se resserre autour de la pastille.
+          val edge = r.top - ISLAND_GAP * density
+          RectF(-f, edge + f, w + f, h + f)
+        }
+      }
+      else -> null
+    }
+    return zone?.apply { offset(0f, -insetTop.toFloat()) }
+  }
+
+  /** Floute les sites sous l'interface ; d'une zone à l'autre, le flou glisse (îlot ↔ pastille ↔ panneau). */
+  private fun setGlass(target: UiLayout, animate: Boolean = true) {
+    if (!::root.isInitialized) return
+    glassTarget = target
+    placeSites(target)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    glassAnim?.cancel()
+    glassAnim = null
+    val to = glassZoneFor(target)
+    val from = glassZone
+    if (to == null) {
+      glassZone = null
+      sites.setRenderEffect(null)
+      return
+    }
+    if (from == null || !animate) {
+      glassZone = to
+      paintGlass(to)
+      return
+    }
+    glassAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+      duration = BLUR_MS
+      interpolator = PathInterpolator(0.3f, 0.7f, 0.2f, 1f)
+      addUpdateListener {
+        val t = it.animatedValue as Float
+        val zone = RectF(
+          from.left + (to.left - from.left) * t,
+          from.top + (to.top - from.top) * t,
+          from.right + (to.right - from.right) * t,
+          from.bottom + (to.bottom - from.bottom) * t,
+        )
+        glassZone = zone
+        paintGlass(zone)
+      }
+      start()
+    }
+  }
+
+  /** Le calque des sites, flouté dans la zone (bords fondus), net ailleurs. */
+  @RequiresApi(Build.VERSION_CODES.S)
+  private fun paintGlass(zone: RectF) {
+    val f = BLUR_FEATHER * density
+    val ramp = { from: Float, to: Float, horizontal: Boolean ->
+      val edge = (f / (to - from + 2 * f)).coerceIn(0f, 0.5f)
+      val (x0, y0, x1, y1) = if (horizontal) listOf(from - f, 0f, to + f, 0f) else listOf(0f, from - f, 0f, to + f)
+      LinearGradient(x0, y0, x1, y1, intArrayOf(Color.TRANSPARENT, Color.BLACK, Color.BLACK, Color.TRANSPARENT), floatArrayOf(0f, edge, 1f - edge, 1f), Shader.TileMode.CLAMP)
+    }
+    val mask = ComposeShader(ramp(zone.top, zone.bottom, false), ramp(zone.left, zone.right, true), BlendMode.DST_IN)
+    val radius = BLUR_RADIUS * density
+    val blurred = RenderEffect.createBlendModeEffect(
+      RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP),
+      RenderEffect.createShaderEffect(mask),
+      BlendMode.DST_IN,
+    )
+    sites.setRenderEffect(RenderEffect.createBlendModeEffect(RenderEffect.createOffsetEffect(0f, 0f), blurred, BlendMode.SRC_OVER))
+  }
+
+  @Command
+  fun glass(invoke: Invoke) {
+    val args = invoke.parseArgs(UiLayout::class.java)
+    activity.runOnUiThread {
+      setGlass(args)
+      invoke.resolve()
+    }
   }
 
   /** Fond sous la barre d'état et couleur de ses icônes. */
@@ -260,7 +437,10 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun insets(invoke: Invoke) {
-    activity.runOnUiThread { invoke.resolve(insetsJson()) }
+    activity.runOnUiThread {
+      readInsets()
+      invoke.resolve(insetsJson())
+    }
   }
 
   @Command
@@ -499,7 +679,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     // Sens du défilement, filtré par ScrollGate (24 px dans le même sens, ou retour en haut).
     val gate = ScrollGate(SCROLL_STEP)
     view.setOnScrollChangeListener { _, _, y, _, oldY ->
-      if (id != active) return@setOnScrollChangeListener
+      if (id != active || System.currentTimeMillis() < quietUntil) return@setOnScrollChangeListener
       gate.onScroll(y, (y - oldY) / density)?.let { e ->
         trigger("scroll", JSObject().put("id", id).put("direction", e.direction).put("atTop", e.atTop))
       }

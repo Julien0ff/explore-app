@@ -16,6 +16,7 @@ Onglets mobiles : pages des sites, place de l'interface, barres système, évèn
 - `allow-insets`
 - `allow-minimize`
 - `allow-back`
+- `allow-glass`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -154,6 +155,32 @@ Enables the close command without any pre-configured scope.
 <td>
 
 Denies the close command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-glass`
+
+</td>
+<td>
+
+Enables the glass command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-glass`
+
+</td>
+<td>
+
+Denies the glass command without any pre-configured scope.
 
 </td>
 </tr>

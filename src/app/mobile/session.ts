@@ -1,18 +1,20 @@
 /** Règles de la session mobile : retour Android, pages gardées en mémoire, glissement d'onglet. */
 import { isInternal, NEW_TAB } from '../lib/url';
 
-export type BackAction = 'closePanel' | 'closeTab' | 'home' | 'minimize';
+export type BackAction = 'closePanel' | 'closeTab' | 'home' | 'minimize' | 'none';
 
 /**
  * Retour Android quand le site n'a plus d'historique (ou que l'interface est plein écran) :
  * panneau ouvert → on le ferme ; onglet ouvert par un autre → on le ferme (retour à l'ouvreur) ;
  * page interne → l'accueil ; sinon l'app passe en arrière-plan, comme Chrome.
+ * `button` : bouton retour de l'îlot, qui ne met jamais l'app en arrière-plan : au début de
+ * l'historique d'un site il ramène à l'accueil, sur l'accueil il ne fait rien.
  */
-export function backAction(s: { panel: boolean; tab: { url: string }; opener: string | null }): BackAction {
+export function backAction(s: { panel: boolean; tab: { url: string }; opener: string | null; button?: boolean }): BackAction {
   if (s.panel) return 'closePanel';
   if (s.opener) return 'closeTab';
-  if (isInternal(s.tab.url) && s.tab.url !== NEW_TAB) return 'home';
-  return 'minimize';
+  if (s.tab.url !== NEW_TAB && (s.button || isInternal(s.tab.url))) return 'home';
+  return s.button ? 'none' : 'minimize';
 }
 
 /** Pages de sites gardées vivantes en même temps ; les autres se rechargent à leur retour. */

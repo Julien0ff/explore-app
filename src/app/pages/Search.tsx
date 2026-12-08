@@ -213,7 +213,7 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-10 border-b border-line bg-base/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1080px] items-center gap-5 px-8 pt-4">
+        <div className="search-head mx-auto flex max-w-[1080px] items-center gap-5 px-8 pt-4">
           <button onClick={() => load(tabId, 'explore://search')} title={t('Accueil de la recherche', 'Search home')} className="shrink-0">
             <Compass size={26} tone="brand" />
           </button>
@@ -221,7 +221,7 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
             <SearchField key={query} initial={query} onSubmit={(q) => go(q)} />
           </div>
         </div>
-        <nav className="mx-auto flex max-w-[1080px] gap-1 px-8 pl-[calc(2rem+26px+1.25rem)]" aria-label={t('Type de résultats', 'Result type')}>
+        <nav className="search-indent mx-auto flex max-w-[1080px] gap-1 px-8 pl-[calc(2rem+26px+1.25rem)]" aria-label={t('Type de résultats', 'Result type')}>
           {tabs.map(([v, label]) => (
             <button
               key={v}
@@ -237,7 +237,7 @@ export default function SearchPage({ tabId, query, vertical }: { tabId: string; 
         </nav>
       </header>
 
-      <main className="mx-auto max-w-[1080px] px-8 pt-6 pb-16 pl-[calc(2rem+26px+1.25rem)]">
+      <main className="search-indent mx-auto max-w-[1080px] px-8 pt-6 pb-16 pl-[calc(2rem+26px+1.25rem)]">
         {loading && <Skeleton />}
         {!loading && state.error && (
           <div className="max-w-[60ch]">

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBar, nextBar, layoutFor, type BarView } from './bar';
+import { createBar, glassFor, nextBar, layoutFor, type BarView } from './bar';
 
 describe('nextBar', () => {
   it('se rétracte en pastille quand on descend', () => expect(nextBar('island', { type: 'scroll', direction: 'down', atTop: false })).toBe('pill'));
@@ -20,12 +20,50 @@ describe('layoutFor', () => {
   it('panneau plein écran', () => expect(layoutFor('sheet', 0)).toEqual({ mode: 'full' }));
 });
 
+describe('glassFor', () => {
+  it('flou sous l’îlot, autour de la pastille, partout sous un panneau, nulle part sur une page interne', () => {
+    expect(glassFor('island', 140)).toEqual(layoutFor('island', 140));
+    expect(glassFor('pill', 140)).toEqual(layoutFor('pill', 140));
+    expect(glassFor('sheet', 140)).toEqual({ mode: 'full' });
+    expect(glassFor('island', 140, true)).toEqual({ mode: 'none' });
+  });
+});
+
+describe('flou des sites', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const setup = () => {
+    const glass: string[] = [];
+    const bar = createBar({
+      setUi: async () => undefined,
+      render: () => undefined,
+      measurePill: () => 150,
+      glass: (l) => void glass.push(l.mode === 'overlay' ? (l.anchor === 'bottom' ? 'island' : `pill:${l.width}`) : l.mode),
+    });
+    return { bar, glass };
+  };
+  it('suit l’îlot dès le début de la rétractation, avec la largeur de la pastille', () => {
+    const { bar, glass } = setup();
+    bar.setPage(false);
+    bar.dispatch({ type: 'scroll', direction: 'down', atTop: false });
+    expect(glass).toEqual(['island', 'pill:150']);
+    bar.dispatch({ type: 'tapPill' });
+    bar.dispatch({ type: 'tapAddress' });
+    expect(glass).toEqual(['island', 'pill:150', 'island', 'full']);
+  });
+  it('aucun flou sur une page interne', () => {
+    const { bar, glass } = setup();
+    bar.setPage(true);
+    expect(glass).toEqual(['none']);
+  });
+});
+
 describe('createBar', () => {
   const setup = () => {
     const calls: string[] = [];
     const views: BarView[] = [];
     const bar = createBar({
-      setUi: async (l) => void calls.push(l.mode === 'full' ? 'full' : l.anchor === 'bottom' ? 'island' : 'pill'),
+      setUi: async (l) => void calls.push(l.mode !== 'overlay' ? 'full' : l.anchor === 'bottom' ? 'island' : 'pill'),
       render: (v) => void views.push(v),
       measurePill: () => 150,
     });
@@ -91,7 +129,7 @@ describe('page interne', () => {
     const calls: string[] = [];
     const views: BarView[] = [];
     const bar = createBar({
-      setUi: async (l) => void calls.push(l.mode === 'full' ? 'full' : l.anchor === 'bottom' ? 'island' : 'pill'),
+      setUi: async (l) => void calls.push(l.mode !== 'overlay' ? 'full' : l.anchor === 'bottom' ? 'island' : 'pill'),
       render: (v) => void views.push(v),
       measurePill: () => 150,
     });
@@ -137,7 +175,7 @@ describe('démarrage', () => {
     const calls: string[] = [];
     const views: BarView[] = [];
     const bar = createBar({
-      setUi: async (l) => void calls.push(l.mode === 'full' ? 'full' : 'island'),
+      setUi: async (l) => void calls.push(l.mode !== 'overlay' ? 'full' : 'island'),
       render: (v) => void views.push(v),
       measurePill: () => 150,
     });

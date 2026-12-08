@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "insets",
     "minimize",
     "back",
+    "glass",
     "register_listener",
     "remove_listener",
 ];

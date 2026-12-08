@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-glass"
+description = "Enables the glass command without any pre-configured scope."
+commands.allow = ["glass"]
+
+[[permission]]
+identifier = "deny-glass"
+description = "Denies the glass command without any pre-configured scope."
+commands.deny = ["glass"]

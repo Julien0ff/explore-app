@@ -10,6 +10,7 @@
  */
 export type UiLayout =
   | { mode: 'full' }
+  | { mode: 'none' }
   | { mode: 'overlay'; anchor: 'bottom' | 'bottom-right'; width: number | null; frame: number; height: number; margin: number; bottom: number };
 
 /** Îlot : 52 px de haut, au ras de la barre de gestes. La pastille (36 px) est centrée dans son cadre. */
@@ -67,6 +68,15 @@ export function layoutFor(state: BarState, pillWidth: number, page = false): UiL
 }
 
 /**
+ * Zone où les sites sont floutés (plugin, commande glass) : sous l'îlot, autour de la pastille,
+ * tout l'écran sous un panneau ; aucune sur une page interne (peinte par l'interface).
+ */
+export function glassFor(state: BarState, pillWidth: number, page = false): UiLayout {
+  if (page) return { mode: 'none' };
+  return layoutFor(state, pillWidth);
+}
+
+/**
  * Ce que l'interface dessine : l'état de la barre, la rétractation en cours, si elle est visible,
  * et `page` : une page interne occupe l'écran (l'îlot flotte au même endroit qu'au-dessus d'un site).
  */
@@ -79,7 +89,13 @@ export const SHRINK_MS = 220;
  * Enchaîne les changements d'état avec la taille de la vue (plugin) pour que l'interface ne soit
  * jamais coupée ni étirée : la vue s'agrandit avant qu'on dessine plus grand, et rétrécit après.
  */
-export function createBar(deps: { setUi: (layout: UiLayout) => Promise<void>; render: (view: BarView) => void; measurePill: () => number }) {
+export function createBar(deps: {
+  setUi: (layout: UiLayout) => Promise<void>;
+  render: (view: BarView) => void;
+  measurePill: () => number;
+  /** Flou des sites : suit l'état dès qu'il change (avant l'animation de l'interface). */
+  glass?: (zone: UiLayout) => void;
+}) {
   let current: BarState = 'island';
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Inconnu au départ : le premier `setPage` place toujours la vue (l'interface démarre en plein écran). */
@@ -109,6 +125,7 @@ export function createBar(deps: { setUi: (layout: UiLayout) => Promise<void>; re
       }
       if (current === 'pill') current = 'island';
       const state = current;
+      deps.glass?.(glassFor(state, view.pillWidth, next));
       if (!next) show({ page: false, state, shrinking: false, growing: false });
       void deps.setUi(layoutFor(state, view.pillWidth, next)).then(() => {
         if (page === next && current === state) show({ page: next, state, shrinking: false, growing: false, visible: true });
@@ -130,6 +147,7 @@ export function createBar(deps: { setUi: (layout: UiLayout) => Promise<void>; re
       if (from === 'island' && to === 'pill') {
         // La pastille se dessine d'abord dans le cadre de l'îlot, puis la vue est réduite.
         const width = Math.ceil(deps.measurePill());
+        deps.glass?.(glassFor('pill', width, page === true));
         show({ shrinking: true, pillWidth: width });
         timer = setTimeout(() => {
           timer = undefined;
@@ -137,9 +155,11 @@ export function createBar(deps: { setUi: (layout: UiLayout) => Promise<void>; re
         }, SHRINK_MS);
       } else if (from === 'sheet') {
         // Le panneau disparaît, la vue rétrécit, puis l'îlot apparaît : rien n'est jamais étiré.
+        deps.glass?.(glassFor(to, view.pillWidth, page === true));
         show({ visible: false });
         resizeThenShow(to);
       } else {
+        deps.glass?.(glassFor(to, view.pillWidth, page === true));
         // Depuis la pastille, l'îlot grandit à partir d'elle (animation inverse de la rétractation).
         resizeThenShow(to, from === 'pill' && to === 'island');
       }

@@ -15,6 +15,8 @@ type Props = {
   /** Au-dessus d'une page interne : l'îlot est placé par la page elle-même (vue plein écran). */
   docked: boolean;
   pillWidth: number;
+  /** Rien derrière (l'accueil) : le bouton retour est grisé. */
+  backIdle?: boolean;
   onBack: () => void;
   onAddress: () => void;
   onTabs: () => void;
@@ -34,7 +36,7 @@ export function Island(p: Props) {
     .join(' ');
   return (
     <div className={cls} style={{ ['--pill-w' as string]: `${p.pillWidth}px` }} {...swipe.handlers}>
-      <button className="m-icon-btn" onClick={() => !swipe.consumed() && p.onBack()} aria-label={t('Retour', 'Back')}>
+      <button className="m-icon-btn" disabled={p.backIdle} onClick={() => !swipe.consumed() && p.onBack()} aria-label={t('Retour', 'Back')}>
         <ArrowLeft size={20} />
       </button>
       <button className="m-address" onClick={() => !swipe.consumed() && p.onAddress()} aria-label={t('Adresse', 'Address')}>
