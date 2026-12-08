@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Premier plan : la marque, dans la zone sûre (cercle de 66 au centre). -->
+  <g transform="translate(54 54) scale(.95) translate(-32 -32)">
+    <path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#e4ebf8" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M51.8 12.2 32 32 28.89 28.89Z" fill="#7aaaff"/>
+    <path d="M51.8 12.2 35.11 35.11 32 32Z" fill="#3f7ff5"/>
+    <path d="M22.1 41.9 28.89 28.89 32 32Z" fill="#8496ba"/>
+    <path d="M22.1 41.9 32 32 35.11 35.11Z" fill="#5f7299"/>
+    <circle cx="32" cy="32" r="1.9" fill="#0d1630"/>
+  </g>
+</svg>

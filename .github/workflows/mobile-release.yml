@@ -56,7 +56,7 @@ jobs:
       - name: Generate the Android project
         run: |
           npx tauri android init --ci
-          npx tauri icon src-tauri/icons/icon.png
+          scripts/android-icons.sh
 
       - name: Build (release)
         if: env.RELEASE == 'true'

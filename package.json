@@ -13,6 +13,7 @@
     "build:web": "tsc -b && vite build",
     "build:cap": "vite build && npx cap sync",
     "tauri": "tauri",
+    "icons:android": "scripts/android-icons.sh",
     "test": "vitest run",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "lint": "eslint .",

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Icône à thème (Android 13+) : une seule couleur, le système la teinte. -->
+  <g transform="translate(54 54) scale(.95) translate(-32 -32)" fill="#fff">
+    <path d="M51.94 22.70A22 22 0 1 1 41.30 12.06" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M51.8 12.2 22.1 41.9 28.89 28.89Z"/>
+    <path d="M51.8 12.2 22.1 41.9 35.11 35.11Z"/>
+  </g>
+</svg>

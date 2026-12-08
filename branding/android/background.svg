@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Fond de l'icône adaptative Android : plein cadre, le lanceur découpe sa forme. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17295a"/>
+      <stop offset="1" stop-color="#0b1430"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" fill="url(#bg)"/>
+  <g fill="none" stroke="#7f9bd6" stroke-opacity=".13" stroke-width="1">
+    <ellipse cx="54" cy="54" rx="20" ry="57"/>
+    <ellipse cx="54" cy="54" rx="44" ry="57"/>
+    <path d="M0 54h108M0 34q54 -10 108 0M0 74q54 10 108 0"/>
+  </g>
+</svg>
