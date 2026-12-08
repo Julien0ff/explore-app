@@ -50,13 +50,13 @@ async fn import_bookmarks_file(app: tauri::AppHandle) -> Option<String> {
 }
 
 #[cfg(desktop)]
-static PENDING_LINKS: parking_lot::Mutex<Vec<String>> = parking_lot::Mutex::new(Vec::new());
+static LINKS: std::sync::LazyLock<default_browser::LinkInbox> = std::sync::LazyLock::new(Default::default);
 
 #[cfg(desktop)]
 /// Liens explore:// reçus avant que l'interface écoute (lancement par un lien).
 #[tauri::command]
 fn take_deep_links() -> Vec<String> {
-    std::mem::take(&mut *PENDING_LINKS.lock())
+    LINKS.take()
 }
 
 /// Fond bleu nuit de la fenêtre, le même que l'écran de lancement : pas d'éclair blanc à l'ouverture.
@@ -105,7 +105,9 @@ fn run_desktop() {
             }
             // Lien ouvert depuis une autre application (Explore navigateur par défaut).
             for url in default_browser::links_from_args(argv) {
-                let _ = app.emit("deep-link", url);
+                if let Some(url) = LINKS.receive(url) {
+                    let _ = app.emit("deep-link", url);
+                }
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
@@ -153,15 +155,28 @@ fn run_desktop() {
             let _ = app.deep_link().register_all();
             // Lancé par un lien (connexion revenue du navigateur…) : l'interface le récupère à son démarrage.
             if let Ok(Some(urls)) = app.deep_link().get_current() {
-                PENDING_LINKS.lock().extend(urls.iter().map(ToString::to_string));
+                for url in urls {
+                    LINKS.receive(url.to_string());
+                }
             }
             // Lancé pour ouvrir un lien ou une page .html (Explore navigateur par défaut).
-            PENDING_LINKS.lock().extend(default_browser::links_from_args(std::env::args()));
+            // args_os : un nom de fichier non UTF-8 (Linux) ne doit pas faire planter le lancement.
+            let args = std::env::args_os().filter_map(|a| a.into_string().ok());
+            for url in default_browser::links_from_args(args) {
+                LINKS.receive(url);
+            }
             default_browser::refresh();
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
+                // macOS : les liens arrivent ici, même au lancement (avant que l'interface écoute).
+                if let Some(window) = handle.get_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
                 for url in event.urls() {
-                    let _ = handle.emit("deep-link", url.to_string());
+                    if let Some(url) = LINKS.receive(url.to_string()) {
+                        let _ = handle.emit("deep-link", url);
+                    }
                 }
             });
             smoke::spawn(app.handle());

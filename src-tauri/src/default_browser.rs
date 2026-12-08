@@ -1,6 +1,5 @@
 //! Explore comme navigateur par défaut : déclaration au système et liens reçus au lancement.
 
-use std::path::Path;
 use tauri::Url;
 
 /// ProgID Windows des pages et liens web ouverts par Explore.
@@ -19,12 +18,13 @@ pub fn links_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<String> {
     args.into_iter()
         .skip(1)
         .filter_map(|arg| {
-            if let Ok(url) = Url::parse(&arg) {
-                if matches!(url.scheme(), "http" | "https") {
-                    return Some(url.to_string());
-                }
-            }
-            let path = Path::new(&arg);
+            // Une URL file:// (Linux, %u) est ramenée à son chemin, puis traitée comme lui.
+            let path = match Url::parse(&arg) {
+                Ok(url) if matches!(url.scheme(), "http" | "https") => return Some(url.to_string()),
+                Ok(url) if url.scheme() == "file" => url.to_file_path().ok()?,
+                _ => std::path::PathBuf::from(&arg),
+            };
+            let path = path.as_path();
             let html = path
                 .extension()
                 .and_then(|e| e.to_str())
@@ -36,6 +36,33 @@ pub fn links_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<String> {
             Url::from_file_path(path).ok().map(|u| u.to_string())
         })
         .collect()
+}
+
+/// Liens reçus du système (lancement, autre instance, macOS) : gardés tant que l'interface
+/// n'écoute pas encore, puis transmis directement.
+#[derive(Default)]
+pub struct LinkInbox {
+    pending: parking_lot::Mutex<Vec<String>>,
+    ready: std::sync::atomic::AtomicBool,
+}
+
+impl LinkInbox {
+    /// Renvoie le lien à émettre tout de suite si l'interface écoute ; sinon il attend `take`.
+    pub fn receive(&self, url: String) -> Option<String> {
+        let mut pending = self.pending.lock();
+        if self.ready.load(std::sync::atomic::Ordering::SeqCst) {
+            return Some(url);
+        }
+        pending.push(url);
+        None
+    }
+
+    /// Appelé par l'interface quand elle écoute : rend les liens en attente.
+    pub fn take(&self) -> Vec<String> {
+        let mut pending = self.pending.lock();
+        self.ready.store(true, std::sync::atomic::Ordering::SeqCst);
+        std::mem::take(&mut *pending)
+    }
 }
 
 /// Clés à écrire sous HKEY_CURRENT_USER : (sous-clé, nom de valeur — vide pour la valeur par défaut, donnée).
@@ -66,7 +93,7 @@ pub fn registry_entries(exe: &str) -> Vec<(String, String, String)> {
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn desktop_entry(exec: &str) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=Explore\nGenericName=Navigateur web\nExec=\"{exec}\" %u\nIcon=explore\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=explore\n"
+        "[Desktop Entry]\nType=Application\nName=Explore\nGenericName=Navigateur web\nExec=\"{exec}\" %u\nIcon=explore\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=explore\nNoDisplay=true\n"
     )
 }
 
@@ -258,6 +285,31 @@ mod tests {
     }
 
     #[test]
+    fn accepts_file_urls_of_existing_html_pages() {
+        // Linux (%u) : le gestionnaire de fichiers passe une URL file:// plutôt qu'un chemin.
+        let dir = std::env::temp_dir().join("explore-args-file-url");
+        std::fs::create_dir_all(&dir).unwrap();
+        let page = dir.join("index.html");
+        std::fs::write(&page, "<p>x</p>").unwrap();
+        let url = Url::from_file_path(std::fs::canonicalize(&page).unwrap()).unwrap().to_string();
+        let missing = Url::from_file_path(dir.join("absent.html")).unwrap().to_string();
+        let text = Url::from_file_path(dir.join("notes.txt")).unwrap().to_string();
+        let links = links_from_args(vec!["explore".into(), url.clone(), missing, text]);
+        assert_eq!(links, vec![url]);
+    }
+
+    #[test]
+    fn links_wait_until_the_interface_listens() {
+        let inbox = LinkInbox::default();
+        assert_eq!(inbox.receive("https://a.fr/".into()), None);
+        assert_eq!(inbox.receive("https://b.fr/".into()), None);
+        assert_eq!(inbox.take(), vec!["https://a.fr/", "https://b.fr/"]);
+        // Une fois l'interface prête, les liens lui sont envoyés directement.
+        assert_eq!(inbox.receive("https://c.fr/".into()), Some("https://c.fr/".to_string()));
+        assert!(inbox.take().is_empty());
+    }
+
+    #[test]
     fn binary_name_is_never_a_link() {
         assert!(links_from_args(vec!["https://example.com".to_string()]).is_empty());
     }
@@ -279,5 +331,7 @@ mod tests {
         assert!(d.contains("Exec=\"/home/a b/Explore.AppImage\" %u"));
         assert!(d.contains("MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;"));
         assert!(d.contains("Name=Explore"));
+        // Déclaration seulement : pas de second « Explore » dans le menu des applications.
+        assert!(d.contains("NoDisplay=true"));
     }
 }
