@@ -37,3 +37,24 @@ jobs:
         run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+  # Le code natif propre à chaque moteur (capture, lecture de valeurs dans les pages)
+  # ne se compile pas sous Linux : on le vérifie sur chaque système.
+  rust-native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Frontend placeholder for tauri::generate_context!
+        shell: bash
+        run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
