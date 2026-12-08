@@ -23,7 +23,6 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
-import kotlin.math.abs
 
 @InvokeArg
 class TabArgs {
@@ -60,6 +59,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   private var layout = UiLayout().apply { mode = "full" }
   private var insetTop = 0
   private var insetBottom = 0
+  /** Hauteur du clavier : en plein écran, l'interface s'arrête au-dessus (le panneau d'adresse reste visible). */
+  private var insetIme = 0
   private val density get() = activity.resources.displayMetrics.density
 
   override fun load(webView: WebView) {
@@ -87,6 +88,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
       insetTop = bars.top
       insetBottom = bars.bottom
+      insetIme = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
       (sites.layoutParams as FrameLayout.LayoutParams).topMargin = insetTop
       sites.requestLayout()
       applyLayout()
@@ -117,7 +119,9 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     if (!::ui.isInitialized) return
     val l = layout
     val params = if (l.mode == "full") {
-      FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+      FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+        bottomMargin = insetIme
+      }
     } else {
       val px = { v: Double -> (v * density).toInt() }
       val width = l.width?.let(px) ?: ViewGroup.LayoutParams.MATCH_PARENT
@@ -225,17 +229,11 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       }
     }
 
-    // Sens du défilement, envoyé seulement après SCROLL_STEP px dans le même sens, ou en arrivant en haut.
-    var sum = 0f
-    var atTop = true
+    // Sens du défilement, filtré par ScrollGate (24 px dans le même sens, ou retour en haut).
+    val gate = ScrollGate(SCROLL_STEP)
     view.setOnScrollChangeListener { _, _, y, _, oldY ->
-      val top = y <= 0
-      val dy = (y - oldY) / density
-      if (dy != 0f && (sum == 0f || (dy > 0) == (sum > 0))) sum += dy else sum = dy
-      if (top != atTop || abs(sum) >= SCROLL_STEP) {
-        atTop = top
-        trigger("scroll", JSObject().put("id", id).put("direction", if (sum > 0) "down" else "up").put("atTop", top))
-        sum = 0f
+      gate.onScroll(y, (y - oldY) / density)?.let { e ->
+        trigger("scroll", JSObject().put("id", id).put("direction", e.direction).put("atTop", e.atTop))
       }
     }
 

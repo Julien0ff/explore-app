@@ -1,12 +1,11 @@
 import { ArrowLeft, DotsThreeVertical, LockSimple } from '@phosphor-icons/react';
-import { forwardRef } from 'react';
 import { splitForDisplay } from '../lib/url';
 import { PillContent } from './Pill';
 
 type Props = { url: string; count: number; shrinking: boolean; pillWidth: number; onBack: () => void; onAddress: () => void };
 
 /** Îlot du bas : retour, adresse, compteur d'onglets, menu. Il remplit sa vue (taillée par le plugin). */
-export const Island = forwardRef<HTMLSpanElement, Props>(function Island({ url, count, shrinking, pillWidth, onBack, onAddress }, measure) {
+export function Island({ url, count, shrinking, pillWidth, onBack, onAddress }: Props) {
   const { host, secure } = splitForDisplay(url);
   return (
     <div className={`m-island m-glass ${shrinking ? 'is-shrinking' : ''}`} style={{ ['--pill-w' as string]: `${pillWidth}px` }}>
@@ -24,9 +23,9 @@ export const Island = forwardRef<HTMLSpanElement, Props>(function Island({ url, 
         <DotsThreeVertical size={20} />
       </button>
       {/* Mesure de la pastille : sa largeur fixe la taille de la vue une fois rétractée. */}
-      <span ref={measure} aria-hidden className="m-pill-measure" style={{ position: 'absolute', visibility: 'hidden', display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', fontSize: 13, whiteSpace: 'nowrap' }}>
+      <span aria-hidden className="m-pill-measure" style={{ position: 'absolute', visibility: 'hidden', display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px', fontSize: 13, whiteSpace: 'nowrap' }}>
         <PillContent host={host} count={count} />
       </span>
     </div>
   );
-});
+}

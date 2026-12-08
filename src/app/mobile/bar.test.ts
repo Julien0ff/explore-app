@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { nextBar, layoutFor } from './bar';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createBar, nextBar, layoutFor, type BarView } from './bar';
 
 describe('nextBar', () => {
   it('se rétracte en pastille quand on descend', () => expect(nextBar('island', { type: 'scroll', direction: 'down', atTop: false })).toBe('pill'));
@@ -18,4 +18,52 @@ describe('layoutFor', () => {
   it('îlot pleine largeur en bas', () => expect(layoutFor('island', 0)).toEqual({ mode: 'overlay', anchor: 'bottom', width: null, height: 52, margin: 10, bottom: 18 }));
   it('pastille dans le coin', () => expect(layoutFor('pill', 140)).toEqual({ mode: 'overlay', anchor: 'bottom-right', width: 140, height: 40, margin: 12, bottom: 12 }));
   it('panneau plein écran', () => expect(layoutFor('sheet', 0)).toEqual({ mode: 'full' }));
+});
+
+describe('createBar', () => {
+  const setup = () => {
+    const calls: string[] = [];
+    const views: BarView[] = [];
+    const bar = createBar({
+      setUi: async (l) => void calls.push(l.mode === 'full' ? 'full' : l.anchor === 'bottom' ? 'island' : 'pill'),
+      render: (v) => void views.push(v),
+      measurePill: () => 150,
+    });
+    return { bar, calls, views, last: () => views[views.length - 1] };
+  };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('va jusqu’à la pastille pendant un défilement continu', async () => {
+    const { bar, calls, last } = setup();
+    bar.dispatch({ type: 'scroll', direction: 'down', atTop: false });
+    await vi.advanceTimersByTimeAsync(100);
+    bar.dispatch({ type: 'scroll', direction: 'down', atTop: false });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(calls).toEqual(['pill']);
+    expect(last()).toMatchObject({ state: 'pill', shrinking: false, visible: true, pillWidth: 150 });
+  });
+
+  it('remonter pendant la rétractation garde l’îlot', async () => {
+    const { bar, calls, last } = setup();
+    bar.dispatch({ type: 'scroll', direction: 'down', atTop: false });
+    await vi.advanceTimersByTimeAsync(100);
+    bar.dispatch({ type: 'scroll', direction: 'up', atTop: false });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(calls).not.toContain('pill');
+    expect(last()).toMatchObject({ state: 'island', shrinking: false, visible: true });
+  });
+
+  it('fermer le panneau masque l’interface tant que la vue n’est pas réduite', async () => {
+    const { bar, calls, views, last } = setup();
+    bar.dispatch({ type: 'tapAddress' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last()).toMatchObject({ state: 'sheet', visible: true });
+    const before = views.length;
+    bar.dispatch({ type: 'close' });
+    expect(views[before]).toMatchObject({ visible: false });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(['full', 'island']);
+    expect(last()).toMatchObject({ state: 'island', visible: true });
+  });
 });
