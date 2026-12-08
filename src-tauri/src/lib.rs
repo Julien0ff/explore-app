@@ -43,10 +43,14 @@ const NIGHT: tauri::window::Color = tauri::window::Color(13, 20, 38, 255);
 
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if let Some(window) = app.get_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
+            }
+            // Lien ouvert depuis une autre application (Explore navigateur par défaut).
+            for url in default_browser::links_from_args(argv) {
+                let _ = app.emit("deep-link", url);
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
@@ -96,6 +100,9 @@ pub fn run() {
             if let Ok(Some(urls)) = app.deep_link().get_current() {
                 PENDING_LINKS.lock().extend(urls.iter().map(ToString::to_string));
             }
+            // Lancé pour ouvrir un lien ou une page .html (Explore navigateur par défaut).
+            PENDING_LINKS.lock().extend(default_browser::links_from_args(std::env::args()));
+            default_browser::refresh();
             let handle = app.handle().clone();
             app.deep_link().on_open_url(move |event| {
                 for url in event.urls() {
@@ -106,6 +113,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            default_browser::default_browser_status,
+            default_browser::default_browser_set,
             tabs::tab_open,
             tabs::tab_navigate,
             tabs::tab_close,

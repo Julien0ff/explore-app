@@ -4,10 +4,13 @@ use std::path::Path;
 use tauri::Url;
 
 /// ProgID Windows des pages et liens web ouverts par Explore.
+#[cfg_attr(not(windows), allow(dead_code))]
 const PROG_ID: &str = "ExploreHTML";
 /// Nom sous lequel Explore est déclaré comme navigateur (Windows).
+#[cfg_attr(not(windows), allow(dead_code))]
 const APP_KEY: &str = r"Software\Clients\StartMenuInternet\Explore";
 /// Fichier .desktop qui déclare Explore comme navigateur (Linux).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const DESKTOP_FILE: &str = "explore-browser.desktop";
 
 /// Liens à ouvrir parmi les arguments de lancement (le premier est le programme) :
@@ -36,6 +39,7 @@ pub fn links_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<String> {
 }
 
 /// Clés à écrire sous HKEY_CURRENT_USER : (sous-clé, nom de valeur — vide pour la valeur par défaut, donnée).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn registry_entries(exe: &str) -> Vec<(String, String, String)> {
     let icon = format!("\"{exe}\",0");
     let caps = format!(r"{APP_KEY}\Capabilities");
@@ -59,6 +63,7 @@ pub fn registry_entries(exe: &str) -> Vec<(String, String, String)> {
 }
 
 /// Contenu du fichier .desktop qui déclare Explore comme navigateur.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn desktop_entry(exec: &str) -> String {
     format!(
         "[Desktop Entry]\nType=Application\nName=Explore\nGenericName=Navigateur web\nExec=\"{exec}\" %u\nIcon=explore\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=explore\n"
@@ -66,11 +71,163 @@ pub fn desktop_entry(exec: &str) -> String {
 }
 
 /// Programme à lancer pour ouvrir un lien : l'AppImage elle-même (son point de montage change à chaque lancement).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn linux_exec() -> String {
     match std::env::var("APPIMAGE") {
         Ok(path) if !path.is_empty() => path,
         _ => std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
     }
+}
+
+/// Explore est-il déclaré, et choisi, comme navigateur par défaut ?
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub supported: bool,
+    pub is_default: bool,
+}
+
+#[tauri::command]
+pub fn default_browser_status() -> Status {
+    Status { supported: cfg!(any(windows, target_os = "linux", target_os = "macos")), is_default: platform::is_default() }
+}
+
+/// Déclare Explore comme navigateur, puis demande au système d'en faire le navigateur par défaut
+/// (Windows : la page « Applications par défaut » s'ouvre ; macOS : le système demande confirmation).
+#[tauri::command]
+pub fn default_browser_set() -> Result<(), String> {
+    platform::set()
+}
+
+/// Réécrit la déclaration si elle existe déjà : le chemin du programme a pu changer (mise à jour, AppImage déplacée).
+pub fn refresh() {
+    platform::refresh();
+}
+
+#[cfg(windows)]
+mod platform {
+    use super::{registry_entries, APP_KEY, PROG_ID};
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    fn register() -> Result<(), String> {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        for (key, name, value) in registry_entries(&exe.to_string_lossy()) {
+            let (k, _) = hkcu.create_subkey(&key).map_err(|e| e.to_string())?;
+            k.set_value(&name, &value).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
+    pub fn set() -> Result<(), String> {
+        register()?;
+        // Windows ne laisse pas une application se choisir elle-même : on ouvre la page des réglages.
+        tauri_plugin_opener::open_url("ms-settings:defaultapps?registeredAppUser=Explore", None::<&str>).map_err(|e| e.to_string())
+    }
+
+    pub fn is_default() -> bool {
+        RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice")
+            .and_then(|k| k.get_value::<String, _>("ProgId"))
+            .is_ok_and(|id| id == PROG_ID)
+    }
+
+    pub fn refresh() {
+        if RegKey::predef(HKEY_CURRENT_USER).open_subkey(APP_KEY).is_ok() {
+            let _ = register();
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod platform {
+    use super::{desktop_entry, linux_exec, DESKTOP_FILE};
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    fn applications_dir() -> Option<PathBuf> {
+        let data = std::env::var_os("XDG_DATA_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+        Some(data.join("applications"))
+    }
+
+    fn register() -> Result<(), String> {
+        let dir = applications_dir().ok_or("dossier personnel introuvable")?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join(DESKTOP_FILE), desktop_entry(&linux_exec())).map_err(|e| e.to_string())?;
+        let _ = Command::new("update-desktop-database").arg(&dir).status();
+        Ok(())
+    }
+
+    pub fn set() -> Result<(), String> {
+        register()?;
+        let ok = Command::new("xdg-settings")
+            .args(["set", "default-web-browser", DESKTOP_FILE])
+            .status()
+            .is_ok_and(|s| s.success());
+        if ok {
+            Ok(())
+        } else {
+            Err("Impossible de changer le navigateur par défaut (xdg-settings a échoué). Choisissez Explore dans les réglages de votre bureau.".into())
+        }
+    }
+
+    pub fn is_default() -> bool {
+        Command::new("xdg-settings")
+            .args(["get", "default-web-browser"])
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == DESKTOP_FILE)
+    }
+
+    pub fn refresh() {
+        if applications_dir().is_some_and(|d| d.join(DESKTOP_FILE).exists()) {
+            let _ = register();
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod platform {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSBundle, NSString, NSURL};
+
+    pub fn set() -> Result<(), String> {
+        let workspace = NSWorkspace::sharedWorkspace();
+        let app = NSBundle::mainBundle().bundleURL();
+        for scheme in ["http", "https"] {
+            // Le système demande lui-même confirmation à l'utilisateur.
+            workspace.setDefaultApplicationAtURL_toOpenURLsWithScheme_completionHandler(&app, &NSString::from_str(scheme), None);
+        }
+        Ok(())
+    }
+
+    pub fn is_default() -> bool {
+        let Some(probe) = NSURL::URLWithString(&NSString::from_str("https://example.com")) else {
+            return false;
+        };
+        let Some(handler) = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&probe) else {
+            return false;
+        };
+        let mine = NSBundle::mainBundle().bundleIdentifier();
+        let theirs = NSBundle::bundleWithURL(&handler).and_then(|b| b.bundleIdentifier());
+        matches!((mine, theirs), (Some(a), Some(b)) if a.to_string() == b.to_string())
+    }
+
+    pub fn refresh() {}
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+mod platform {
+    pub fn set() -> Result<(), String> {
+        Err("non pris en charge".into())
+    }
+    pub fn is_default() -> bool {
+        false
+    }
+    pub fn refresh() {}
 }
 
 #[cfg(test)]

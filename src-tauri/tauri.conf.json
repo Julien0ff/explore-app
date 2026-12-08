@@ -45,7 +45,8 @@
         ],
         "displayLanguageSelector": true,
         "startMenuFolder": "Explore",
-        "compression": "lzma"
+        "compression": "lzma",
+        "installerHooks": "installer/hooks.nsh"
       }
     },
     "macOS": {
