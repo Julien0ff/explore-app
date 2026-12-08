@@ -1,14 +1,19 @@
 "$schema" = "schemas/schema.json"
 
 [default]
-description = "Onglets mobiles : ouvrir, afficher et fermer les pages, placer l'interface, recevoir les évènements."
+description = "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements."
 permissions = [
   "allow-open",
   "allow-navigate",
   "allow-show",
   "allow-close",
-  "allow-go-back",
+  "allow-action",
+  "allow-url",
+  "allow-capture",
   "allow-set-ui",
+  "allow-chrome",
+  "allow-insets",
+  "allow-minimize",
   "allow-register-listener",
   "allow-remove-listener",
 ]

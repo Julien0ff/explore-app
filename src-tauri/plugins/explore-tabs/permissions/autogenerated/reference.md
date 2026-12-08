@@ -1,6 +1,6 @@
 ## Default Permission
 
-Onglets mobiles : ouvrir, afficher et fermer les pages, placer l'interface, recevoir les évènements.
+Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.
 
 #### This default permission set includes the following:
 
@@ -8,8 +8,13 @@ Onglets mobiles : ouvrir, afficher et fermer les pages, placer l'interface, rece
 - `allow-navigate`
 - `allow-show`
 - `allow-close`
-- `allow-go-back`
+- `allow-action`
+- `allow-url`
+- `allow-capture`
 - `allow-set-ui`
+- `allow-chrome`
+- `allow-insets`
+- `allow-minimize`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -21,6 +26,84 @@ Onglets mobiles : ouvrir, afficher et fermer les pages, placer l'interface, rece
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`explore-tabs:allow-action`
+
+</td>
+<td>
+
+Enables the action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-action`
+
+</td>
+<td>
+
+Denies the action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-capture`
+
+</td>
+<td>
+
+Enables the capture command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-capture`
+
+</td>
+<td>
+
+Denies the capture command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-chrome`
+
+</td>
+<td>
+
+Enables the chrome command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-chrome`
+
+</td>
+<td>
+
+Denies the chrome command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -70,6 +153,58 @@ Enables the go_back command without any pre-configured scope.
 <td>
 
 Denies the go_back command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-insets`
+
+</td>
+<td>
+
+Enables the insets command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-insets`
+
+</td>
+<td>
+
+Denies the insets command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-minimize`
+
+</td>
+<td>
+
+Enables the minimize command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-minimize`
+
+</td>
+<td>
+
+Denies the minimize command without any pre-configured scope.
 
 </td>
 </tr>
@@ -226,6 +361,32 @@ Enables the show command without any pre-configured scope.
 <td>
 
 Denies the show command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-url`
+
+</td>
+<td>
+
+Enables the url command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-url`
+
+</td>
+<td>
+
+Denies the url command without any pre-configured scope.
 
 </td>
 </tr>

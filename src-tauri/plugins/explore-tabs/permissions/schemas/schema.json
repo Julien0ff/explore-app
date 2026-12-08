@@ -295,6 +295,42 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the action command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-action",
+          "markdownDescription": "Enables the action command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the action command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-action",
+          "markdownDescription": "Denies the action command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the capture command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-capture",
+          "markdownDescription": "Enables the capture command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the capture command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-capture",
+          "markdownDescription": "Denies the capture command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the chrome command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-chrome",
+          "markdownDescription": "Enables the chrome command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the chrome command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-chrome",
+          "markdownDescription": "Denies the chrome command without any pre-configured scope."
+        },
+        {
           "description": "Enables the close command without any pre-configured scope.",
           "type": "string",
           "const": "allow-close",
@@ -317,6 +353,30 @@
           "type": "string",
           "const": "deny-go-back",
           "markdownDescription": "Denies the go_back command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the insets command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-insets",
+          "markdownDescription": "Enables the insets command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the insets command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-insets",
+          "markdownDescription": "Denies the insets command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the minimize command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-minimize",
+          "markdownDescription": "Enables the minimize command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the minimize command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-minimize",
+          "markdownDescription": "Denies the minimize command without any pre-configured scope."
         },
         {
           "description": "Enables the navigate command without any pre-configured scope.",
@@ -391,10 +451,22 @@
           "markdownDescription": "Denies the show command without any pre-configured scope."
         },
         {
-          "description": "Onglets mobiles : ouvrir, afficher et fermer les pages, placer l'interface, recevoir les évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-go-back`\n- `allow-set-ui`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Enables the url command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-url",
+          "markdownDescription": "Enables the url command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the url command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-url",
+          "markdownDescription": "Denies the url command without any pre-configured scope."
+        },
+        {
+          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Onglets mobiles : ouvrir, afficher et fermer les pages, placer l'interface, recevoir les évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-go-back`\n- `allow-set-ui`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

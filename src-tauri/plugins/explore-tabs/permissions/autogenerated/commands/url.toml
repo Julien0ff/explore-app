@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-url"
+description = "Enables the url command without any pre-configured scope."
+commands.allow = ["url"]
+
+[[permission]]
+identifier = "deny-url"
+description = "Denies the url command without any pre-configured scope."
+commands.deny = ["url"]
