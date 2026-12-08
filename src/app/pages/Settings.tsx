@@ -12,6 +12,7 @@ import { signOut } from 'firebase/auth';
 import { Select } from '../components/Select';
 import { auth, cloudConfigured } from '../lib/cloud';
 import { THEMES } from '../lib/theme';
+import { isMobile } from '../lib/platform';
 import { Switch } from '../components/SidePanel';
 
 type Section = 'general' | 'appearance' | 'shortcuts' | 'privacy' | 'account' | 'labs' | 'about';
@@ -162,16 +163,16 @@ export default function SettingsPage({ section: initial }: { section: string | n
   const sections: [Section, string][] = [
     ['general', t('Général', 'General')],
     ['appearance', t('Apparence', 'Appearance')],
-    ['shortcuts', t('Raccourcis', 'Shortcuts')],
+    ...(isMobile ? [] : [['shortcuts', t('Raccourcis', 'Shortcuts')] as [Section, string]]),
     ['privacy', t('Confidentialité', 'Privacy')],
     ...(cloudConfigured ? [['account', t('Compte et synchro', 'Account and sync')] as [Section, string]] : []),
-    ['labs', t('Expérimental', 'Experimental')],
+    ...(isMobile ? [] : [['labs', t('Expérimental', 'Experimental')] as [Section, string]]),
     ['about', t('À propos', 'About')],
   ];
 
   return (
-    <div className="mx-auto flex max-w-4xl gap-10 px-8 pt-10 pb-16">
-      <nav className="w-44 shrink-0" aria-label={t('Sections', 'Sections')}>
+    <div className="settings-page mx-auto flex max-w-4xl gap-10 px-8 pt-10 pb-16">
+      <nav className="settings-nav w-44 shrink-0" aria-label={t('Sections', 'Sections')}>
         <h1 className="mb-5 px-2.5 text-[22px] font-semibold tracking-[-0.01em]">{t('Réglages', 'Settings')}</h1>
         {sections.map(([id, label]) => (
           <button key={id} onClick={() => setSection(id)} aria-current={section === id} className={`menu-item ${section === id ? 'bg-raised text-fg' : 'text-muted'}`}>
@@ -179,7 +180,7 @@ export default function SettingsPage({ section: initial }: { section: string | n
           </button>
         ))}
       </nav>
-      <section key={section} className="rise min-w-0 flex-1 pt-[52px]">
+      <section key={section} className="settings-body rise min-w-0 flex-1 pt-[52px]">
         {section === 'general' && (
           <>
             <Row label={t('Langue', 'Language')}>
@@ -193,10 +194,12 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 options={(Object.keys(SEARCH_ENGINES) as SearchEngine[]).map((e) => [e, SEARCH_ENGINES[e].name])}
               />
             </Row>
-            <DefaultBrowserRow />
+            {!isMobile && <DefaultBrowserRow />}
             <Row label={t('Rouvrir les onglets au démarrage', 'Reopen tabs on startup')} hint={t('Les onglets privés ne sont jamais conservés.', 'Private tabs are never kept.')}>
               <Switch checked={s.restoreTabs} onChange={(restoreTabs) => s.set({ restoreTabs })} label={t('Rouvrir les onglets', 'Reopen tabs')} />
             </Row>
+            {/* Sur mobile, les pages au-delà de cinq sont libérées d'office : pas de réglage. */}
+            {!isMobile && (
             <Row
               label={t('Mettre en veille les onglets inactifs', 'Put idle tabs to sleep')}
               hint={t('Libère la mémoire des onglets inutilisés ; ils se rechargent quand vous y revenez. Jamais ceux qui jouent du son.', 'Frees the memory of unused tabs; they reload when you come back. Never tabs playing sound.')}
@@ -209,9 +212,12 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 ))}
               </select>
             </Row>
+            )}
+            {!isMobile && (
             <Row label={t('Mode lecture sombre', 'Dark reader view')}>
               <Switch checked={s.readerDark} onChange={(readerDark) => s.set({ readerDark })} label={t('Mode lecture sombre', 'Dark reader view')} />
             </Row>
+            )}
           </>
         )}
 
@@ -265,6 +271,9 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 ))}
               </div>
             </Row>
+            {/* Mise en page et fenêtre du PC : sans objet sur mobile. */}
+            {!isMobile && (
+            <>
             <Row label={t('Éclairage ambiant', 'Ambient lighting')} hint={t('Teinte la fenêtre de la couleur du site affiché (et du halo des vidéos YouTube).', 'Tints the window with the colour of the site you are viewing (and the glow of YouTube videos).')}>
               <Switch checked={s.ambient} onChange={(ambient) => s.set({ ambient })} label={t('Éclairage ambiant', 'Ambient lighting')} />
             </Row>
@@ -289,6 +298,8 @@ export default function SettingsPage({ section: initial }: { section: string | n
             <Row label={t('Barre de favoris', 'Bookmarks bar')}>
               <Switch checked={s.showBookmarksBar} onChange={(showBookmarksBar) => s.set({ showBookmarksBar })} label={t('Barre de favoris', 'Bookmarks bar')} />
             </Row>
+            </>
+            )}
             <Row label={t("Taille du texte de l'interface", 'Interface text size')}>
               <div className="flex items-center gap-3">
                 <input
@@ -352,6 +363,9 @@ function Privacy() {
       <Row label={t('Bouclier anti-pub', 'Ad shield')} hint={t(`${shield.list_size.toLocaleString()} domaines de publicité et de pistage bloqués dans tous les onglets.`, `${shield.list_size.toLocaleString()} ad and tracking domains blocked in every tab.`)}>
         <Switch checked={shield.enabled} onChange={(v) => void shield.setEnabled(v)} label={t('Bouclier', 'Shield')} />
       </Row>
+      {/* Discord, mots de passe et données des sites : pas encore sur mobile. */}
+      {!isMobile && (
+      <>
       <Row label={t('Statut Discord', 'Discord status')} hint={t('Affiche « En train de naviguer sur Explore » sur votre profil Discord.', 'Shows “Browsing with Explore” on your Discord profile.')}>
         <Switch checked={s.discordPresence} onChange={(discordPresence) => s.set({ discordPresence })} label={t('Statut Discord', 'Discord status')} />
       </Row>
@@ -377,6 +391,8 @@ function Privacy() {
           {t('Effacer…', 'Clear…')}
         </button>
       </Row>
+      </>
+      )}
       <Row label={t('Historique', 'History')}>
         <button
           className="btn"
@@ -474,7 +490,7 @@ function About() {
   return (
     <>
       <Row label={`Explore ${version}`} hint={status[update.phase] || t('Navigateur léger, construit avec Rust et Tauri.', 'A lightweight browser built with Rust and Tauri.')}>
-        {update.phase === 'available' ? (
+        {isMobile ? null : update.phase === 'available' ? (
           <button className="btn-primary" onClick={install}>
             {t('Installer', 'Install')}
           </button>

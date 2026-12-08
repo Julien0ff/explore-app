@@ -165,15 +165,26 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     (activity as? ComponentActivity)?.onBackPressedDispatcher?.addCallback(activity, object : OnBackPressedCallback(true) {
-      override fun handleOnBackPressed() {
-        if (fullscreen != null) return exitFullscreen()
-        val site = active?.let { tabs[it] }
-        when (BackRoute.decide(layout.mode, site?.view?.canGoBack() == true)) {
-          BackRoute.SITE_BACK -> site?.view?.goBack()
-          BackRoute.TO_UI -> trigger("back", JSObject())
-        }
-      }
+      override fun handleOnBackPressed() = goBack()
     })
+  }
+
+  /** Retour Android (ou bouton retour de l'îlot) : historique du site, sinon l'interface décide. */
+  private fun goBack() {
+    if (fullscreen != null) return exitFullscreen()
+    val site = active?.let { tabs[it] }
+    when (BackRoute.decide(layout.mode, site?.view?.canGoBack() == true)) {
+      BackRoute.SITE_BACK -> site?.view?.goBack()
+      BackRoute.TO_UI -> trigger("back", JSObject())
+    }
+  }
+
+  @Command
+  fun back(invoke: Invoke) {
+    activity.runOnUiThread {
+      goBack()
+      invoke.resolve()
+    }
   }
 
   override fun onPause() {
@@ -286,7 +297,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   fun show(invoke: Invoke) {
     val args = invoke.parseArgs(ShowArgs::class.java)
     activity.runOnUiThread {
-      active = args.id?.takeIf { tabs.containsKey(it) }
+      // Retenu même si la page n'existe pas encore : elle apparaîtra à sa création (open arrive après).
+      active = args.id
       for ((key, site) in tabs) site.frame.visibility = if (key == active) View.VISIBLE else View.GONE
       invoke.resolve()
     }
@@ -489,7 +501,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       }
     }
 
-    frame.visibility = View.GONE
+    frame.visibility = if (id == active) View.VISIBLE else View.GONE
     sites.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     return Site(id, view, frame, incognito)
   }

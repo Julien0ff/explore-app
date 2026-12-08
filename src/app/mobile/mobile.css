@@ -126,7 +126,7 @@ html.mobile #root {
   right: 0;
   /* Au-dessus du clavier quand il est ouvert (visualViewport, voir Sheet.tsx). */
   bottom: var(--kb, 0px);
-  padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+  padding: 14px calc(14px + var(--sa-right, 0px)) calc(18px + var(--sa-bottom, 0px)) calc(14px + var(--sa-left, 0px));
   border-radius: 20px 20px 0 0;
   animation: m-rise 220ms cubic-bezier(0.3, 0.7, 0.2, 1);
 }
@@ -152,6 +152,277 @@ html.mobile #root {
     transform: translateY(40%);
     opacity: 0;
   }
+}
+
+/* Page interne (accueil, réglages…) : peinte par l'interface sous la barre d'état ; l'îlot flotte en bas. */
+.m-page {
+  position: fixed;
+  top: var(--sa-top, 0px);
+  left: var(--sa-left, 0px);
+  right: var(--sa-right, 0px);
+  bottom: 0;
+  background: var(--base);
+}
+.m-page > div {
+  padding-bottom: calc(52px + 6px + 16px + var(--sa-bottom, 0px));
+}
+
+/* Îlot au-dessus d'une page interne : même place qu'au-dessus d'un site (cadre de 520 px au plus, centré). */
+.m-island.is-docked {
+  inset: auto;
+  bottom: calc(6px + var(--sa-bottom, 0px));
+  height: 52px;
+  width: min(520px, calc(100% - var(--sa-left, 0px) - var(--sa-right, 0px) - 20px));
+  left: calc(var(--sa-left, 0px) + (100% - var(--sa-left, 0px) - var(--sa-right, 0px)) / 2);
+  transform: translateX(-50%);
+  z-index: 10;
+}
+
+/* Chargement : un trait fin qui court en haut de l'îlot. */
+.m-island.is-loading::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: m-load 1.1s linear infinite;
+}
+@keyframes m-load {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+
+/* Suggestions du panneau d'adresse, au-dessus du champ (près du pouce). */
+.m-suggest {
+  max-height: calc(100dvh - var(--kb, 0px) - var(--sa-top, 0px) - 120px);
+  overflow-y: auto;
+  margin: 0 -6px 10px;
+}
+.m-suggest-row {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 15px;
+}
+.m-suggest-row:active {
+  background: var(--hover);
+}
+
+/* Menu ⋮ : grille d'actions. */
+.m-menu {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.m-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--fg);
+  text-align: center;
+}
+.m-menu-item:active {
+  background: var(--hover);
+}
+.m-menu-item:disabled {
+  opacity: 0.35;
+}
+
+/* Vue des onglets. */
+.m-grid-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--base);
+  color: var(--fg);
+  padding: var(--sa-top, 0px) var(--sa-right, 0px) var(--sa-bottom, 0px) var(--sa-left, 0px);
+  animation: m-fade 160ms ease;
+}
+.m-grid-top,
+.m-grid-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  flex: none;
+}
+.m-grid-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--raised);
+  font-size: 15px;
+  font-weight: 600;
+}
+.m-dropdown {
+  position: absolute;
+  background: var(--raised);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  top: 44px;
+  left: 0;
+  z-index: 5;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: 14px;
+  animation: m-fade 120ms ease;
+}
+.m-dropdown button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.m-dropdown button:active {
+  background: var(--hover);
+}
+.m-text-btn {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.m-text-btn:disabled {
+  color: var(--faint);
+}
+.m-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 4px 14px 14px;
+}
+.m-grid-empty {
+  grid-column: 1 / -1;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--muted);
+}
+.m-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  touch-action: pan-y;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease;
+}
+.m-card.is-dragging {
+  transition: none;
+}
+.m-card.is-active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.m-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  font-size: 12px;
+}
+.m-card-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.m-card-shot {
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--raised);
+}
+.m-card-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.m-card-home {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--accent);
+  background: radial-gradient(circle at 50% 35%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%);
+}
+.m-fab {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 6px 18px color-mix(in oklab, var(--accent) 40%, transparent);
+}
+
+/* Pages d'Explore à la largeur d'un téléphone. */
+html.mobile .newtab-body {
+  padding: 9vh 18px 24px;
+}
+html.mobile .newtab-clock {
+  font-size: 52px;
+}
+html.mobile .settings-page {
+  flex-direction: column;
+  gap: 0;
+  padding: 20px 16px 24px;
+}
+html.mobile .settings-nav {
+  width: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+html.mobile .settings-nav h1 {
+  flex-basis: 100%;
+  margin-bottom: 8px;
+}
+html.mobile .settings-nav .menu-item {
+  width: auto;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+html.mobile .settings-body {
+  padding-top: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,33 +1,82 @@
-/** Pont vers le plugin explore-tabs (Kotlin) : pages des sites et place de l'interface. */
+/** Pont vers le plugin explore-tabs (Kotlin) : pages des sites, place de l'interface, barres système. */
 import { addPluginListener, invoke } from '@tauri-apps/api/core';
-import { isTauri } from '../native';
+import type { TabAction } from '../native';
 import type { UiLayout } from './bar';
 
 export type { UiLayout } from './bar';
 
-export const isMobileTauri = isTauri && /Android|iPhone|iPad/.test(navigator.userAgent);
+export const isMobileTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && /Android|iPhone|iPad/.test(navigator.userAgent);
+
+export type Insets = {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+};
 
 export type TabEvents = {
   loading: { id: string; url: string };
   loaded: { id: string; url: string };
+  /** Adresse changée sans rechargement (applications web, ancres). */
+  url: { id: string; url: string };
   title: { id: string; title: string };
   scroll: { id: string; direction: 'up' | 'down'; atTop: boolean };
+  /** Retour Android que l'interface doit traiter (panneau ouvert, début de l'historique). */
   back: Record<string, never>;
+  /** Le site a ouvert une fenêtre (target=_blank, window.open) : un onglet natif existe déjà sous cet id. */
+  opened: { id: string; url: string; opener: string };
+  /** Le site a demandé à fermer sa fenêtre (window.close). */
+  closed: { id: string };
+  insets: Insets;
 };
 
-const call = (cmd: string, args: Record<string, unknown>) => (isMobileTauri ? invoke<void>(`plugin:explore-tabs|${cmd}`, args) : Promise.resolve());
+type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
+const plugin = (cmd: string) => `plugin:explore-tabs|${cmd}`;
+
+/** Le contrat de `native.tabs` (PC) branché sur le plugin mobile. */
+export function createNativeTabs(call: Invoke) {
+  return {
+    open: (id: string, url: string, isPrivate: boolean) => call<void>(plugin('open'), { id, url, incognito: isPrivate }),
+    navigate: (id: string, url: string) => call<void>(plugin('navigate'), { id, url }),
+    close: (id: string) => call<void>(plugin('close'), { id }),
+    url: (id: string) => call<{ url: string | null }>(plugin('url'), { id }).then((r) => r?.url ?? null),
+    /** Sur mobile, une seule page est montrée à la fois : voir `tabsMobile.show`. */
+    layout: () => Promise.resolve(),
+    action: (id: string, action: TabAction) => {
+      if (action.type === 'back' || action.type === 'forward' || action.type === 'reload' || action.type === 'stop') {
+        return call<void>(plugin('action'), { id, type: action.type });
+      }
+      return Promise.resolve();
+    },
+    clearData: () => Promise.resolve(),
+    fill: () => Promise.resolve(),
+    ambient: () => Promise.resolve<string | null>(null),
+    playing: () => Promise.resolve(false),
+  };
+}
+
+const call: Invoke = (cmd, args) => (isMobileTauri ? invoke(cmd, args) : Promise.resolve(undefined as never));
+
+/** Commandes propres au mobile. */
 export const tabsMobile = {
-  open: (id: string, url: string) => call('open', { id, url }),
-  navigate: (id: string, url: string) => call('navigate', { id, url }),
-  show: (id: string) => call('show', { id }),
-  close: (id: string) => call('close', { id }),
-  /** Page précédente du site (bouton retour de l'îlot). */
-  back: (id: string) => call('go_back', { id }),
-  setUi: (layout: UiLayout) => call('set_ui', layout),
+  /** Montre la page de cet onglet ; sans id, aucune (page interne peinte par l'interface). */
+  show: (id?: string) => call<void>(plugin('show'), id ? { id } : {}),
+  /** Miniature JPEG (data URL) de la page affichée. */
+  capture: (id: string) => call<{ data: string | null } | undefined>(plugin('capture'), { id }).then((r) => r?.data ?? null),
+  setUi: (layout: UiLayout) => call<void>(plugin('set_ui'), layout),
+  /** Fond de la barre d'état et couleur de ses icônes. */
+  chrome: (color: string, light: boolean) => call<void>(plugin('chrome'), { color, light }),
+  insets: () => call<Insets | undefined>(plugin('insets'), {}),
+  /** Même chose que le retour Android : page précédente du site, sinon évènement `back` pour l'interface. */
+  back: () => call<void>(plugin('back'), {}),
+  /** Passe l'app en arrière-plan (retour Android sans rien à fermer). */
+  minimize: () => call<void>(plugin('minimize'), {}),
   async on<K extends keyof TabEvents>(event: K, cb: (payload: TabEvents[K]) => void): Promise<() => void> {
     if (!isMobileTauri) return () => {};
     const listener = await addPluginListener<TabEvents[K]>('explore-tabs', event, cb);
     return () => void listener.unregister();
   },
 };
+
+export const nativeTabsMobile = createNativeTabs(call);

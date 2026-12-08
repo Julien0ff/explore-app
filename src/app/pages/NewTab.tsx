@@ -39,7 +39,7 @@ function Clock() {
   });
   return (
     <div className="mb-8">
-      <div className="display text-[64px] leading-none font-[560] tracking-[-0.04em] text-fg">
+      <div className="newtab-clock display text-[64px] leading-none font-[560] tracking-[-0.04em] text-fg">
         {now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
       </div>
       <div className="mt-2 text-[15px] text-muted first-letter:uppercase">{date}</div>
@@ -159,7 +159,7 @@ export function NewTab({ tabId }: { tabId: string }) {
       {/* Dégradé lent, teinté par le dernier site visité (sinon l'accent). */}
       <div className="newtab-aurora" aria-hidden />
       <Graticule />
-      <div className="stagger relative mx-auto flex min-h-full max-w-[680px] flex-col px-8 pt-[14vh] pb-10">
+      <div className="newtab-body stagger relative mx-auto flex min-h-full max-w-[680px] flex-col px-8 pt-[14vh] pb-10">
         {on('clock') && <Clock />}
         <form
           onSubmit={(e) => {

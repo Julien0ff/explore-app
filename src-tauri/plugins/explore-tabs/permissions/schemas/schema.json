@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the action command without any pre-configured scope."
         },
         {
+          "description": "Enables the back command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-back",
+          "markdownDescription": "Enables the back command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the back command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-back",
+          "markdownDescription": "Denies the back command without any pre-configured scope."
+        },
+        {
           "description": "Enables the capture command without any pre-configured scope.",
           "type": "string",
           "const": "allow-capture",
@@ -341,18 +353,6 @@
           "type": "string",
           "const": "deny-close",
           "markdownDescription": "Denies the close command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the go_back command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-go-back",
-          "markdownDescription": "Enables the go_back command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the go_back command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-go-back",
-          "markdownDescription": "Denies the go_back command without any pre-configured scope."
         },
         {
           "description": "Enables the insets command without any pre-configured scope.",
@@ -463,10 +463,10 @@
           "markdownDescription": "Denies the url command without any pre-configured scope."
         },
         {
-          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

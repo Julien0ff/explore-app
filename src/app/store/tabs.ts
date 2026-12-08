@@ -53,6 +53,8 @@ type TabsStore = {
   /** Charge une saisie (URL ou recherche) dans l'onglet. */
   go: (id: string, input: string) => void;
   load: (id: string, url: string) => void;
+  /** Onglet dont la page native existe déjà (fenêtre ouverte par un site, sur mobile) : placé après son ouvreur et activé. */
+  adopt: (id: string, url: string, opener: string) => void;
   patch: (id: string, patch: Partial<Tab>) => void;
   duplicate: (id: string) => void;
   closeOthers: (id: string) => void;
@@ -268,6 +270,17 @@ export const useTabs = create<TabsStore>()((set, get) => ({
     request.catch((e: unknown) => {
       get().patch(id, { loading: false });
       useUi.getState().notify(`Impossible d’ouvrir la page : ${e instanceof Error ? e.message : String(e)}`);
+    });
+  },
+
+  adopt(id, url, opener) {
+    const parent = get().tabs.find((t) => t.id === opener);
+    const tab = { ...blank(url, parent?.isPrivate ?? false, parent?.space ?? get().space), id, native: true, loading: true };
+    set((s) => {
+      const tabs = [...s.tabs];
+      const anchor = tabs.findIndex((t) => t.id === opener);
+      tabs.splice(anchor >= 0 ? anchor + 1 : tabs.length, 0, tab);
+      return { tabs, activeId: id };
     });
   },
 

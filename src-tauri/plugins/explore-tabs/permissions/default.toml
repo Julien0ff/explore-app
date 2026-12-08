@@ -14,6 +14,7 @@ permissions = [
   "allow-chrome",
   "allow-insets",
   "allow-minimize",
+  "allow-back",
   "allow-register-listener",
   "allow-remove-listener",
 ]

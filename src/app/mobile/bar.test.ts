@@ -85,3 +85,66 @@ describe('createBar', () => {
     expect(last()).toMatchObject({ state: 'island', visible: true });
   });
 });
+
+describe('page interne', () => {
+  const setup = () => {
+    const calls: string[] = [];
+    const views: BarView[] = [];
+    const bar = createBar({
+      setUi: async (l) => void calls.push(l.mode === 'full' ? 'full' : l.anchor === 'bottom' ? 'island' : 'pill'),
+      render: (v) => void views.push(v),
+      measurePill: () => 150,
+    });
+    return { bar, calls, last: () => views[views.length - 1] };
+  };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('l’interface passe en plein écran pour une page interne', () => expect(layoutFor('island', 0, true)).toEqual({ mode: 'full' }));
+
+  it('une page interne ne se rétracte pas au défilement', async () => {
+    const { bar, calls, last } = setup();
+    bar.setPage(true);
+    await vi.advanceTimersByTimeAsync(10);
+    bar.dispatch({ type: 'scroll', direction: 'down', atTop: false });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(calls).toEqual(['full']);
+    expect(last()).toMatchObject({ state: 'island', page: true, visible: true });
+  });
+
+  it('depuis la pastille, une page interne remet l’îlot', async () => {
+    const { bar, last } = setup();
+    bar.dispatch({ type: 'scroll', direction: 'down', atTop: false });
+    await vi.advanceTimersByTimeAsync(400);
+    bar.setPage(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(last()).toMatchObject({ state: 'island', page: true });
+  });
+
+  it('revenir sur un site rend la place de l’îlot', async () => {
+    const { bar, calls, last } = setup();
+    bar.setPage(true);
+    await vi.advanceTimersByTimeAsync(10);
+    bar.setPage(false);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(calls).toEqual(['full', 'island']);
+    expect(last()).toMatchObject({ state: 'island', page: false });
+  });
+});
+
+describe('démarrage', () => {
+  it('le premier setPage(false) place l’îlot (l’interface démarre en plein écran)', async () => {
+    const calls: string[] = [];
+    const views: BarView[] = [];
+    const bar = createBar({
+      setUi: async (l) => void calls.push(l.mode === 'full' ? 'full' : 'island'),
+      render: (v) => void views.push(v),
+      measurePill: () => 150,
+    });
+    bar.setPage(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(['island']);
+    expect(views[views.length - 1]).toMatchObject({ visible: true, page: false });
+  });
+});

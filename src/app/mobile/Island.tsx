@@ -1,30 +1,73 @@
-import { ArrowLeft, DotsThreeVertical, LockSimple } from '@phosphor-icons/react';
+import { ArrowLeft, DotsThreeVertical, EyeSlash, LockSimple, MagnifyingGlass } from '@phosphor-icons/react';
+import { useT } from '../store/settings';
 import { splitForDisplay } from '../lib/url';
+import { usePageLabel } from './pageLabel';
 import { PillContent } from './Pill';
+import { useSwipe } from './useSwipe';
 
-type Props = { url: string; count: number; shrinking: boolean; growing: boolean; pillWidth: number; onBack: () => void; onAddress: () => void };
+type Props = {
+  url: string;
+  count: number;
+  isPrivate: boolean;
+  loading: boolean;
+  shrinking: boolean;
+  growing: boolean;
+  /** Au-dessus d'une page interne : l'îlot est placé par la page elle-même (vue plein écran). */
+  docked: boolean;
+  pillWidth: number;
+  onBack: () => void;
+  onAddress: () => void;
+  onTabs: () => void;
+  onMenu: () => void;
+  onSwipe: (step: 1 | -1) => void;
+};
 
 /** Îlot du bas : retour, adresse, compteur d'onglets, menu. Il remplit sa vue (taillée par le plugin). */
-export function Island({ url, count, shrinking, growing, pillWidth, onBack, onAddress }: Props) {
-  const { host, secure } = splitForDisplay(url);
+export function Island(p: Props) {
+  const t = useT();
+  const label = usePageLabel()(p.url);
+  const { host, secure } = splitForDisplay(p.url);
+  const internal = p.url.startsWith('explore://');
+  const swipe = useSwipe(p.onSwipe);
+  const cls = ['m-island', 'm-glass', p.docked && 'is-docked', p.loading && 'is-loading', p.shrinking ? 'is-shrinking' : p.growing ? 'is-growing' : '']
+    .filter(Boolean)
+    .join(' ');
   return (
-    <div className={`m-island m-glass ${shrinking ? 'is-shrinking' : growing ? 'is-growing' : ''}`} style={{ ['--pill-w' as string]: `${pillWidth}px` }}>
-      <button className="m-icon-btn" onClick={onBack} aria-label="Retour">
+    <div className={cls} style={{ ['--pill-w' as string]: `${p.pillWidth}px` }} {...swipe.handlers}>
+      <button className="m-icon-btn" onClick={() => !swipe.consumed() && p.onBack()} aria-label={t('Retour', 'Back')}>
         <ArrowLeft size={20} />
       </button>
-      <button className="m-address" onClick={onAddress} aria-label="Adresse">
-        {secure && <LockSimple size={14} className="text-muted" />}
-        <span className="truncate">{host || 'Explore'}</span>
+      <button className="m-address" onClick={() => !swipe.consumed() && p.onAddress()} aria-label={t('Adresse', 'Address')}>
+        {p.isPrivate && <EyeSlash size={14} className="flex-none text-muted" />}
+        {internal && !label ? (
+          <>
+            <MagnifyingGlass size={14} className="flex-none text-faint" />
+            <span className="truncate text-faint">{t('Recherche ou adresse', 'Search or address')}</span>
+          </>
+        ) : (
+          <>
+            {secure && !internal && <LockSimple size={14} className="flex-none text-muted" />}
+            <span className="truncate">{label ?? host}</span>
+          </>
+        )}
       </button>
-      <span className="m-icon-btn" aria-label={`${count} onglet${count > 1 ? 's' : ''}`}>
-        <span className="m-count">{count}</span>
-      </span>
-      <button className="m-icon-btn" aria-label="Menu">
+      <button className="m-icon-btn" onClick={() => !swipe.consumed() && p.onTabs()} aria-label={t(`${p.count} onglets`, `${p.count} tabs`)}>
+        <span className="m-count">{p.count}</span>
+      </button>
+      <button className="m-icon-btn" onClick={() => !swipe.consumed() && p.onMenu()} aria-label={t('Menu', 'Menu')}>
         <DotsThreeVertical size={20} />
       </button>
       {/* Mesure de la pastille : sa largeur fixe la taille de la vue une fois rétractée. */}
-      <span aria-hidden className="m-pill-measure m-pill-row" style={{ position: 'absolute', visibility: 'hidden', pointerEvents: 'none' }}>
-        <PillContent host={host} count={count} />
+      <span
+        aria-hidden
+        className="m-pill-measure m-pill-row"
+        style={{
+          position: 'absolute',
+          visibility: 'hidden',
+          pointerEvents: 'none',
+        }}
+      >
+        <PillContent host={label ?? host} count={p.count} isPrivate={p.isPrivate} />
       </span>
     </div>
   );

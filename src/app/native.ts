@@ -4,6 +4,7 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { isMobileTauri, nativeTabsMobile } from './mobile/bridge';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -26,21 +27,29 @@ export type Answer = { heading: string; text: string; source: string; url: strin
 export type DefaultBrowserStatus = { supported: boolean; isDefault: boolean };
 export type Weather = { city: string; temperature: number; code: number };
 
+/** Onglets du PC : une webview native par onglet, placée par rectangles. */
+const desktopTabs = {
+  open: (id: string, url: string, isPrivate: boolean) => call<void>('tab_open', { id, url, private: isPrivate }),
+  navigate: (id: string, url: string) => call<void>('tab_navigate', { id, url }),
+  close: (id: string) => call<void>('tab_close', { id }),
+  url: (id: string) => call<string | null>('tab_url', { id }, null),
+  layout: (visible: TabRect[]) => call<void>('tabs_layout', { visible }),
+  action: (id: string, action: TabAction) => call<void>('tab_action', { id, action }),
+  clearData: () => call<void>('clear_browsing_data'),
+  fill: (id: string, site: string, username: string, password: string) => call<void>('tab_fill', { id, site, username, password }),
+  /** Couleur dominante de la page (`#rrggbb`), pour l'éclairage ambiant. */
+  ambient: (id: string) => call<string | null>('tab_ambient', { id }, null),
+  /** Vrai si une vidéo ou un son joue dans l'onglet (on ne le met pas en veille). */
+  playing: (id: string) => call<boolean>('tab_playing', { id }, false),
+};
+
+export type NativeTabs = typeof desktopTabs;
+
+/** Sur Android et iPhone, les mêmes appels passent par le plugin explore-tabs. */
+const tabs: NativeTabs = isMobileTauri ? nativeTabsMobile : desktopTabs;
+
 export const native = {
-  tabs: {
-    open: (id: string, url: string, isPrivate: boolean) => call<void>('tab_open', { id, url, private: isPrivate }),
-    navigate: (id: string, url: string) => call<void>('tab_navigate', { id, url }),
-    close: (id: string) => call<void>('tab_close', { id }),
-    url: (id: string) => call<string | null>('tab_url', { id }, null),
-    layout: (visible: TabRect[]) => call<void>('tabs_layout', { visible }),
-    action: (id: string, action: TabAction) => call<void>('tab_action', { id, action }),
-    clearData: () => call<void>('clear_browsing_data'),
-    fill: (id: string, site: string, username: string, password: string) => call<void>('tab_fill', { id, site, username, password }),
-    /** Couleur dominante de la page (`#rrggbb`), pour l'éclairage ambiant. */
-    ambient: (id: string) => call<string | null>('tab_ambient', { id }, null),
-    /** Vrai si une vidéo ou un son joue dans l'onglet (on ne le met pas en veille). */
-    playing: (id: string) => call<boolean>('tab_playing', { id }, false),
-  },
+  tabs,
   shield: {
     info: () => call<ShieldInfo>('shield_info', undefined, { enabled: true, blocked: 0, list_size: 0, user_domains: [] }),
     setEnabled: (enabled: boolean) => call<void>('shield_set_enabled', { enabled }),

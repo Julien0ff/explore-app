@@ -1,18 +1,37 @@
-/** Pastille : l'îlot rétracté pendant qu'on lit la page. La toucher fait revenir l'îlot. */
-export function PillContent({ host, count }: { host: string; count: number }) {
+import { EyeSlash } from '@phosphor-icons/react';
+import { useSwipe } from './useSwipe';
+
+/** Pastille : l'îlot rétracté pendant qu'on lit la page. La toucher fait revenir l'îlot ; la glisser change d'onglet. */
+export function PillContent({ host, count, isPrivate }: { host: string; count: number; isPrivate?: boolean }) {
   return (
     <>
-      <span className="m-dot" />
+      {isPrivate ? <EyeSlash size={12} className="flex-none text-muted" /> : <span className="m-dot" />}
       <span>{host || 'Explore'}</span>
       <span className="m-count">{count}</span>
     </>
   );
 }
 
-export function Pill({ host, count, width, onTap }: { host: string; count: number; width: number; onTap: () => void }) {
+type Props = {
+  host: string;
+  count: number;
+  isPrivate: boolean;
+  width: number;
+  onTap: () => void;
+  onSwipe: (step: 1 | -1) => void;
+};
+
+export function Pill({ host, count, isPrivate, width, onTap, onSwipe }: Props) {
+  const swipe = useSwipe(onSwipe);
   return (
-    <button className="m-pill m-pill-row m-glass" style={{ width }} onClick={onTap} aria-label="Afficher la barre">
-      <PillContent host={host} count={count} />
+    <button
+      className="m-pill m-pill-row m-glass"
+      style={{ width }}
+      {...swipe.handlers}
+      onClick={() => !swipe.consumed() && onTap()}
+      aria-label="Afficher la barre"
+    >
+      <PillContent host={host} count={count} isPrivate={isPrivate} />
     </button>
   );
 }

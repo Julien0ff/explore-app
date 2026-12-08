@@ -15,6 +15,7 @@ Onglets mobiles : pages des sites, place de l'interface, barres système, évèn
 - `allow-chrome`
 - `allow-insets`
 - `allow-minimize`
+- `allow-back`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -49,6 +50,32 @@ Enables the action command without any pre-configured scope.
 <td>
 
 Denies the action command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-back`
+
+</td>
+<td>
+
+Enables the back command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-back`
+
+</td>
+<td>
+
+Denies the back command without any pre-configured scope.
 
 </td>
 </tr>
@@ -127,32 +154,6 @@ Enables the close command without any pre-configured scope.
 <td>
 
 Denies the close command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`explore-tabs:allow-go-back`
-
-</td>
-<td>
-
-Enables the go_back command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`explore-tabs:deny-go-back`
-
-</td>
-<td>
-
-Denies the go_back command without any pre-configured scope.
 
 </td>
 </tr>

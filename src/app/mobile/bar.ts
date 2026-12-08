@@ -45,7 +45,9 @@ export function nextBar(state: BarState, event: BarEvent): BarState {
   }
 }
 
-export function layoutFor(state: BarState, pillWidth: number): UiLayout {
+/** `page` : l'onglet affiché est une page interne (accueil, réglages…), peinte par l'interface en plein écran. */
+export function layoutFor(state: BarState, pillWidth: number, page = false): UiLayout {
+  if (page) return { mode: 'full' };
   switch (state) {
     case 'island':
       return { mode: 'overlay', anchor: 'bottom', width: null, ...ISLAND };
@@ -64,8 +66,11 @@ export function layoutFor(state: BarState, pillWidth: number): UiLayout {
   }
 }
 
-/** Ce que l'interface dessine : l'état de la barre, la rétractation en cours, et si elle est visible. */
-export type BarView = { state: BarState; shrinking: boolean; growing: boolean; visible: boolean; pillWidth: number };
+/**
+ * Ce que l'interface dessine : l'état de la barre, la rétractation en cours, si elle est visible,
+ * et `page` : une page interne occupe l'écran (l'îlot flotte au même endroit qu'au-dessus d'un site).
+ */
+export type BarView = { state: BarState; shrinking: boolean; growing: boolean; visible: boolean; pillWidth: number; page: boolean };
 
 /** Durée de la rétractation de l'îlot (doit suivre la transition de `.m-island` dans mobile.css). */
 export const SHRINK_MS = 220;
@@ -77,19 +82,41 @@ export const SHRINK_MS = 220;
 export function createBar(deps: { setUi: (layout: UiLayout) => Promise<void>; render: (view: BarView) => void; measurePill: () => number }) {
   let current: BarState = 'island';
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let view: BarView = { state: 'island', shrinking: false, growing: false, visible: true, pillWidth: 140 };
+  /** Inconnu au départ : le premier `setPage` place toujours la vue (l'interface démarre en plein écran). */
+  let page: boolean | null = null;
+  let view: BarView = { state: 'island', shrinking: false, growing: false, visible: false, pillWidth: 140, page: false };
   const show = (patch: Partial<BarView>) => {
     view = { ...view, ...patch };
     deps.render(view);
   };
   /** La vue prend sa nouvelle taille, puis on dessine — sauf si un autre état est arrivé entre-temps. */
   const resizeThenShow = (to: BarState, growing = false) =>
-    void deps.setUi(layoutFor(to, view.pillWidth)).then(() => {
+    void deps.setUi(layoutFor(to, view.pillWidth, page === true)).then(() => {
       if (current === to) show({ state: to, shrinking: false, growing, visible: true });
     });
 
   return {
+    /**
+     * Page interne affichée ou non. Vers une page : la vue passe en plein écran avant qu'on la peigne.
+     * Vers un site : on cesse de peindre la page tout de suite (le site est déjà dessous), puis la vue se réduit.
+     */
+    setPage(next: boolean) {
+      if (next === page) return;
+      page = next;
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      if (current === 'pill') current = 'island';
+      const state = current;
+      if (!next) show({ page: false, state, shrinking: false, growing: false });
+      void deps.setUi(layoutFor(state, view.pillWidth, next)).then(() => {
+        if (page === next && current === state) show({ page: next, state, shrinking: false, growing: false, visible: true });
+      });
+    },
     dispatch(event: BarEvent) {
+      // Une page interne garde son îlot : pas de rétractation au défilement.
+      if (page === true && event.type === 'scroll') return;
       const from = current;
       const to = nextBar(from, event);
       // Un évènement qui ne change rien (un défilement de plus vers le bas) ne doit pas interrompre la rétractation.

@@ -1,0 +1,102 @@
+import { ArrowClockwise, ArrowRight, BookmarkSimple, ClockCounterClockwise, Copy, EyeSlash, GearSix, Plus, Star } from '@phosphor-icons/react';
+import { native } from '../native';
+import { useLibrary } from '../store/library';
+import { useT } from '../store/settings';
+import { useTabs, type Tab } from '../store/tabs';
+import { useUi } from '../store/ui';
+import { isInternal, NEW_TAB } from '../lib/url';
+
+type Props = {
+  tab: Tab;
+  onClose: () => void;
+  /** Ouvre une page interne dans un nouvel onglet ; le retour Android y ramène à l'onglet actuel. */
+  onPage: (url: string) => void;
+};
+
+/** Menu de l'îlot (⋮) : actions de la page, nouveaux onglets, pages d'Explore. */
+export function Menu({ tab, onClose, onPage }: Props) {
+  const t = useT();
+  const web = !isInternal(tab.url);
+  const bookmarked = useLibrary((s) => (web ? s.isBookmarked(tab.url) : undefined));
+  const run = (fn: () => void) => () => {
+    fn();
+    onClose();
+  };
+
+  const actions: {
+    icon: React.ReactNode;
+    label: string;
+    onSelect: () => void;
+    disabled?: boolean;
+  }[] = [
+    {
+      icon: <ArrowRight size={20} />,
+      label: t('Avancer', 'Forward'),
+      onSelect: run(() => void native.tabs.action(tab.id, { type: 'forward' })),
+      disabled: !web,
+    },
+    {
+      icon: <ArrowClockwise size={20} />,
+      label: t('Recharger', 'Reload'),
+      onSelect: run(() => void native.tabs.action(tab.id, { type: 'reload' })),
+      disabled: !web,
+    },
+    {
+      icon: <Star size={20} weight={bookmarked ? 'fill' : 'bold'} />,
+      label: bookmarked ? t('Retirer des favoris', 'Remove bookmark') : t('Ajouter aux favoris', 'Bookmark'),
+      onSelect: run(() => useLibrary.getState().toggleBookmark(tab.url, tab.title || tab.url)),
+      disabled: !web,
+    },
+    {
+      icon: <Copy size={20} />,
+      label: t('Copier le lien', 'Copy link'),
+      onSelect: run(
+        () =>
+          void navigator.clipboard?.writeText(tab.url).then(
+            () => useUi.getState().notify(t('Lien copié', 'Link copied')),
+            () => undefined
+          )
+      ),
+      disabled: !web,
+    },
+    {
+      icon: <Plus size={20} />,
+      label: t('Nouvel onglet', 'New tab'),
+      onSelect: run(() => useTabs.getState().open(NEW_TAB)),
+    },
+    {
+      icon: <EyeSlash size={20} />,
+      label: t('Onglet privé', 'Private tab'),
+      onSelect: run(() => useTabs.getState().open(NEW_TAB, { isPrivate: true })),
+    },
+    {
+      icon: <BookmarkSimple size={20} />,
+      label: t('Favoris', 'Bookmarks'),
+      onSelect: run(() => onPage('explore://bookmarks')),
+    },
+    {
+      icon: <ClockCounterClockwise size={20} />,
+      label: t('Historique', 'History'),
+      onSelect: run(() => onPage('explore://history')),
+    },
+    {
+      icon: <GearSix size={20} />,
+      label: t('Réglages', 'Settings'),
+      onSelect: run(() => onPage('explore://settings')),
+    },
+  ];
+
+  return (
+    <>
+      <div className="m-backdrop" onClick={onClose} />
+      <div className="m-sheet m-glass m-menu" role="menu">
+        {actions.map((a) => (
+          <button key={a.label} role="menuitem" className="m-menu-item" onClick={a.onSelect} disabled={a.disabled}>
+            {a.icon}
+            <span>{a.label}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
