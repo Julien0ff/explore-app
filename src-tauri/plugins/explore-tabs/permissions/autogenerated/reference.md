@@ -8,6 +8,7 @@ Onglets mobiles : ouvrir, afficher et fermer les pages, placer l'interface, rece
 - `allow-navigate`
 - `allow-show`
 - `allow-close`
+- `allow-go-back`
 - `allow-set-ui`
 - `allow-register-listener`
 - `allow-remove-listener`
@@ -43,6 +44,32 @@ Enables the close command without any pre-configured scope.
 <td>
 
 Denies the close command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-go-back`
+
+</td>
+<td>
+
+Enables the go_back command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-go-back`
+
+</td>
+<td>
+
+Denies the go_back command without any pre-configured scope.
 
 </td>
 </tr>

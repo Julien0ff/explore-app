@@ -188,6 +188,15 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  @Command
+  fun goBack(invoke: Invoke) {
+    val args = invoke.parseArgs(TabArgs::class.java)
+    activity.runOnUiThread {
+      tabs[args.id]?.takeIf { it.canGoBack() }?.goBack()
+      invoke.resolve()
+    }
+  }
+
   private fun showTab(id: String) {
     active = id
     for ((key, view) in tabs) view.visibility = if (key == id) View.VISIBLE else View.GONE

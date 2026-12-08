@@ -1,0 +1,151 @@
+/* Explore mobile : la vue de l'interface est transparente, seuls l'îlot, la pastille et le panneau sont peints. */
+html.mobile,
+html.mobile body,
+html.mobile #root {
+  background: transparent;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.m-glass {
+  background: color-mix(in oklab, var(--base) 86%, transparent);
+  color: var(--fg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+
+/* L'îlot occupe toute sa vue (le plugin la taille à 52 px de haut). */
+.m-island {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 14px;
+  transition: clip-path 220ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 220ms ease;
+  clip-path: inset(0 0 0 0 round 14px);
+}
+/* Rétractation vers le coin bas droit, avant que la vue ne soit réduite à la pastille. */
+.m-island.is-shrinking {
+  clip-path: inset(6px 0 6px calc(100% - var(--pill-w, 140px)) round 999px);
+  opacity: 0.6;
+}
+
+.m-pill {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+  animation: m-pop 200ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+@keyframes m-pop {
+  from {
+    transform: scale(0.9);
+    opacity: 0.5;
+  }
+}
+
+.m-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--fg);
+}
+.m-icon-btn:active {
+  background: var(--hover);
+}
+
+.m-address {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.m-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.m-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+.m-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  animation: m-fade 180ms ease;
+}
+
+.m-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* Au-dessus du clavier quand il est ouvert (visualViewport, voir Sheet.tsx). */
+  bottom: var(--kb, 0px);
+  padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  animation: m-rise 220ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.m-sheet input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 16px;
+  outline: none;
+}
+
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes m-rise {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-island,
+  .m-pill,
+  .m-sheet,
+  .m-backdrop {
+    transition: none;
+    animation: none;
+  }
+}
