@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clean, toResults } from './search.mjs';
+import { clean, toResults } from './functions/search.mjs';
 
 describe('recherche (fonction Netlify)', () => {
   it('garde titre, adresse et résumé, sans balises ni entités', () => {

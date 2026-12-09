@@ -1,6 +1,8 @@
 # Site d'Explore (statique) et sa fonction de recherche.
 [build]
   publish = "."
+  # Site statique : rien à construire (remplace la commande réglée dans Netlify).
+  command = "echo site statique"
 
 [functions]
   directory = "netlify/functions"
