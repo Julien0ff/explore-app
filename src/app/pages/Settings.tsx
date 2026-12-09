@@ -213,13 +213,13 @@ export default function SettingsPage({ section: initial }: { section: string | n
               label={t('Mettre en veille les onglets inactifs', 'Put idle tabs to sleep')}
               hint={t('Libère la mémoire des onglets inutilisés ; ils se rechargent quand vous y revenez. Jamais ceux qui jouent du son.', 'Frees the memory of unused tabs; they reload when you come back. Never tabs playing sound.')}
             >
-              <select className="field h-8 w-auto" value={s.sleepAfter} onChange={(e) => s.set({ sleepAfter: Number(e.target.value) })}>
-                {[0, 10, 30, 60, 240].map((m) => (
-                  <option key={m} value={m}>
-                    {m === 0 ? t('Jamais', 'Never') : m < 60 ? `${m} min` : `${m / 60} h`}
-                  </option>
-                ))}
-              </select>
+              <Select
+                className="w-32"
+                label={t('Mettre en veille les onglets inactifs', 'Put idle tabs to sleep')}
+                value={String(s.sleepAfter)}
+                onChange={(v) => s.set({ sleepAfter: Number(v) })}
+                options={[0, 10, 30, 60, 240].map((m) => [String(m), m === 0 ? t('Jamais', 'Never') : m < 60 ? `${m} min` : `${m / 60} h`] as [string, string])}
+              />
             </Row>
             )}
             {!isMobile && (

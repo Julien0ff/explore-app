@@ -173,18 +173,49 @@ const AMBIENT_BRIDGE: &str = r#"
     probe.remove();
     return out;
   };
+  // Image de la vidéo qui joue, réduite à 16×9 et moyennée (en évitant les bandes noires).
+  const canvas = document.createElement('canvas');
+  canvas.width = 16;
+  canvas.height = 9;
   const video = () => {
-    const canvas = document.querySelector('#cinematics canvas');
-    if (!canvas) return null;
+    const v = [...document.querySelectorAll('video')].find((m) => !m.paused && m.readyState > 1 && m.videoWidth > 0 && m.getBoundingClientRect().width > 200);
+    if (!v) return null;
     try {
-      const d = canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 2, 1, 1).data;
-      return d[3] > 50 ? hex('rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')') : null;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(v, 0, 0, 16, 9);
+      const d = ctx.getImageData(0, 0, 16, 9).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] + d[i + 1] + d[i + 2] < 30) continue;
+        r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+      }
+      return n > 8 ? hex('rgb(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n) + ')') : null;
     } catch { return null; }
+  };
+  // Une couleur franche (ni gris, ni blanc, ni noir) ?
+  const vivid = (c) => {
+    if (!c) return false;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    return max - min > 40 && max > 50;
+  };
+  const bg = (el) => el && hex(getComputedStyle(el).backgroundColor);
+  // Bandeau du site (en-tête, barre de navigation) : souvent sa couleur, quand le fond est blanc.
+  const banner = () => {
+    for (const el of document.querySelectorAll('header, nav, [role=banner], #header, .header, #masthead')) {
+      const r = el.getBoundingClientRect();
+      if (r.top > 200 || r.width < innerWidth / 2) continue;
+      const c = bg(el);
+      if (vivid(c)) return c;
+    }
+    return null;
   };
   const pick = () => {
     const metas = [...document.querySelectorAll('meta[name=theme-color]')];
     const meta = metas.find((m) => !m.media || matchMedia(m.media).matches) || metas[0];
-    return video() || resolve(meta && meta.content) || hex(getComputedStyle(document.body || document.documentElement).backgroundColor) || hex(getComputedStyle(document.documentElement).backgroundColor);
+    const theme = resolve(meta && meta.content);
+    const page = bg(document.body) || bg(document.documentElement);
+    return video() || (vivid(theme) && theme) || banner() || theme || page;
   };
   // Lue par l'application (`tab_ambient`) : une page ne peut pas nous écrire sans clic.
   Object.defineProperty(window, '__exploreAmbient', { value: () => pick() || '', configurable: false, writable: false });

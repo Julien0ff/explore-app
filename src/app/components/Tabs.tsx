@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { Columns, Copy, EyeSlash, LinkBreak, Plus, Rows, SpeakerHigh, SpeakerSlash, X, XSquare } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useSettings, useT } from '../store/settings';
@@ -35,20 +35,35 @@ function AudioButton({ tab, size = 13 }: { tab: Tab; size?: number }) {
 }
 
 /** Position de l'onglet actif dans la liste verticale, pour le surlignage qui glisse. */
-function useActiveGlider(activeId: string, count: number) {
+function useActiveGlider() {
   const list = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ top: number; height: number } | null>(null);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const el = list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-      const next = el ? { top: el.offsetTop, height: el.offsetHeight } : null;
-      setBox((old) => (old && next && old.top === next.top && old.height === next.height ? old : next));
+  const measure = useCallback(() => {
+    const root = list.current;
+    const el = root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    // Position dans la liste elle-même (chaque onglet est enveloppé : `offsetTop` vaudrait 0).
+    const next = root && el ? { top: Math.round(el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop), height: el.offsetHeight } : null;
+    setBox((old) => (old && next && old.top === next.top && old.height === next.height ? old : next));
+  }, []);
+  // À chaque rendu de la liste (onglet actif, ajout, fermeture, déplacement, changement d'espace)…
+  // Mesure de la mise en page : elle ne peut se faire qu'après le rendu.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(measure);
+  // … et quand la liste change de taille ou que ses lignes bougent sans nouveau rendu (animations).
+  useEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    const resize = new ResizeObserver(measure);
+    resize.observe(root);
+    const mutations = new MutationObserver(measure);
+    mutations.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+    root.addEventListener('animationend', measure, true);
+    return () => {
+      resize.disconnect();
+      mutations.disconnect();
+      root.removeEventListener('animationend', measure, true);
     };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (list.current) observer.observe(list.current);
-    return () => observer.disconnect();
-  }, [activeId, count]);
+  }, [measure]);
   return { list, box };
 }
 
@@ -167,7 +182,7 @@ export function TabColumn({ collapsed }: { collapsed: boolean }) {
   const drag = useDragReorder();
   const t = useT();
   const preview = useTabPreview('y');
-  const { list: tabList, box: glide } = useActiveGlider(activeId, tabs.length);
+  const { list: tabList, box: glide } = useActiveGlider();
 
   return (
     <div ref={tabList} className="relative flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2 pb-2" role="tablist" aria-orientation="vertical" data-drag="soft">

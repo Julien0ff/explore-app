@@ -6,6 +6,7 @@ import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { notesToShow, notesUrl, type Notes } from '../lib/whatsNew';
 import { Dialog } from './Overlays';
+import { isMobile } from '../lib/platform';
 
 /** Carte « Quoi de neuf », une fois, au premier lancement après une mise à jour. */
 export function WhatsNew() {
@@ -18,7 +19,9 @@ export function WhatsNew() {
     void native.version().then((version) => {
       const { seenVersion, onboarded, set } = useSettings.getState();
       // Avant la 2.3.2, la version vue n'était pas notée : un utilisateur déjà installé vient d'être mis à jour.
-      const shown = notesToShow(version, seenVersion ?? (onboarded ? 'avant' : null));
+      // Sur mobile, pas de premier lancement guidé : des onglets enregistrés trahissent une installation existante.
+      const installed = onboarded || (isMobile && localStorage.getItem('explore:tabs') !== null);
+      const shown = notesToShow(version, seenVersion ?? (installed ? 'avant' : null));
       if (shown) setNotes(shown);
       else if (seenVersion !== version) set({ seenVersion: version });
     });
