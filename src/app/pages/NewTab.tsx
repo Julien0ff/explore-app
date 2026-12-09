@@ -9,6 +9,8 @@ import { hostOf, SEARCH_ENGINES, uid } from '../lib/url';
 import { Favicon } from '../components/Favicon';
 import { Graticule } from '../components/Compass';
 import { useMenu } from '../hooks/useMenu';
+import { ResumeCard } from '../components/OtherDevices';
+import { isMobile } from '../lib/platform';
 
 const WEATHER: [number[], string, string][] = [
   [[0], 'Ciel dégagé', 'Clear sky'],
@@ -177,6 +179,7 @@ export function NewTab({ tabId }: { tabId: string }) {
             aria-label={t('Rechercher', 'Search')}
           />
         </form>
+        {!isMobile && <ResumeCard onGo={(url) => go(tabId, url)} />}
 
         {on('quicklinks') && (
           <div className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-x-2 gap-y-4">

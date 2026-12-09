@@ -1,6 +1,8 @@
 /** Ce qu'Explore fait d'un lien ou d'un texte reçu d'une autre app (voir IncomingLink.kt). */
 export type Incoming =
   | { kind: 'auth'; href: string }
+  /** Raccourcis de l'icône (Android) : nouvel onglet, onglet privé, recherche (adresse ouverte). */
+  | { kind: 'shortcut'; action: 'new-tab' | 'private-tab' | 'search' }
   | { kind: 'open'; url: string }
   /** Tapé dans la barre d'adresse : site ou recherche. */
   | { kind: 'go'; text: string }
@@ -11,6 +13,8 @@ export function incoming(raw: string): Incoming | null {
   const text = raw.trim();
   if (!text) return null;
   if (/^explore:\/\/auth\b/i.test(text)) return { kind: 'auth', href: text };
+  const shortcut = /^explore:\/\/(new-tab|private-tab|search)\/?$/i.exec(text);
+  if (shortcut) return { kind: 'shortcut', action: shortcut[1].toLowerCase() as 'new-tab' | 'private-tab' | 'search' };
   if (/^explore:\/\/open\b/i.test(text)) {
     const target = new URLSearchParams(text.slice(text.indexOf('?') + 1 || text.length)).get('url') ?? '';
     return /^https?:\/\//i.test(target) ? { kind: 'open', url: target } : null;

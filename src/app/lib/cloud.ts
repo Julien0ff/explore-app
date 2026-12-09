@@ -15,8 +15,11 @@ import {
   doc,
   getDocs,
   getFirestore,
+  deleteDoc,
   limit,
+  onSnapshot,
   orderBy,
+  setDoc,
   query,
   serverTimestamp,
   Timestamp,
@@ -24,6 +27,7 @@ import {
   writeBatch,
   type DocumentReference,
 } from 'firebase/firestore';
+import { readDevice, type RemoteDevice } from './devices';
 
 /**
  * Configuration web publique de l'app « Explore » (projet Firebase lunaverse-88e6c).
@@ -55,6 +59,8 @@ export const db = getFirestore(app);
 const historyCol = (uid: string) => collection(db, 'users', uid, 'history');
 const bookmarksCol = (uid: string) => collection(db, 'users', uid, 'bookmarks');
 const bookmarkDoc = (uid: string, id: string) => doc(db, 'users', uid, 'bookmarks', id);
+const devicesCol = (uid: string) => collection(db, 'users', uid, 'devices');
+const deviceDoc = (uid: string, id: string) => doc(db, 'users', uid, 'devices', id);
 
 /** Données synchronisées. Rangées sous users/{uid}/… : les règles Firestore n'ouvrent ce dossier qu'à son propriétaire. */
 export type CloudBookmark = { id: string; url: string; title: string; parentId: string | null; folder: boolean; createdAt: number };
@@ -73,6 +79,20 @@ const deleteAll = (refs: DocumentReference[]) => batched(refs, (b, ref) => b.del
 const millis = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : Date.now());
 
 export const cloud = {
+  /** Onglets ouverts sur cet appareil, pour les autres appareils du compte. */
+  putDevice: (uid: string, id: string, d: Omit<RemoteDevice, 'id' | 'updatedAt'>) =>
+    setDoc(deviceDoc(uid, id), { name: d.name, platform: d.platform, tabs: d.tabs, active: d.active, updatedAt: serverTimestamp() }),
+
+  removeDevice: (uid: string, id: string) => deleteDoc(deviceDoc(uid, id)),
+
+  /** Suit les appareils du compte ; rend la fonction qui arrête de suivre. */
+  watchDevices: (uid: string, cb: (devices: RemoteDevice[]) => void, fail?: (e: Error) => void) =>
+    onSnapshot(
+      devicesCol(uid),
+      (snap) => cb(snap.docs.map((d) => readDevice(d.id, d.data(), millis))),
+      (e) => fail?.(e),
+    ),
+
   addVisit: (uid: string, url: string, title: string) => addDoc(historyCol(uid), { url, title, visitedAt: serverTimestamp() }),
 
   async removeVisits(uid: string, urls: string[]) {

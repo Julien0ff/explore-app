@@ -18,6 +18,8 @@ import type { MenuEntry } from '../components/Menu';
 import { WindowControls } from './WindowControls';
 import { useShield } from '../hooks/useShield';
 import { useUpdate } from '../store/update';
+import { DevicesButton } from './OtherDevices';
+import { useDevicesMode } from '../store/devices';
 
 /**
  * Pastille de mise à jour : reste visible dans la barre d'outils (la notification de démarrage,
@@ -60,6 +62,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
   const downloads = useLibrary((s) => s.downloads);
   const account = useLibrary((s) => s.account);
   const shield = useShield();
+  const devicesMode = useDevicesMode();
   const menu = useMenu();
   const menuButton = useRef<HTMLButtonElement>(null);
   const web = tab.native && !isInternal(tab.url);
@@ -156,6 +159,7 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
       </div>
 
       <UpdateChip />
+      {devicesMode === 'button' && <DevicesButton />}
       <button
         className={`btn-icon w-auto gap-1.5 px-2 ${panel === 'shield' ? 'bg-hover text-fg' : ''}`}
         title={t('Bouclier anti-pub', 'Ad shield')}

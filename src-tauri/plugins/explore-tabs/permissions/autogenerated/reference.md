@@ -1,6 +1,6 @@
 ## Default Permission
 
-Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.
+Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, recherche dans la page, vidéo flottante, évènements.
 
 #### This default permission set includes the following:
 
@@ -28,6 +28,11 @@ Onglets mobiles : pages des sites, place de l'interface, barres système, bloque
 - `allow-install-update`
 - `allow-shield-exceptions`
 - `allow-page-blocked`
+- `allow-find`
+- `allow-find-next`
+- `allow-find-clear`
+- `allow-pip`
+- `allow-download`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -244,6 +249,110 @@ Enables the default_browser_status command without any pre-configured scope.
 <td>
 
 Denies the default_browser_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-download`
+
+</td>
+<td>
+
+Enables the download command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-download`
+
+</td>
+<td>
+
+Denies the download command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-find`
+
+</td>
+<td>
+
+Enables the find command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-find`
+
+</td>
+<td>
+
+Denies the find command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-find-clear`
+
+</td>
+<td>
+
+Enables the find_clear command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-find-clear`
+
+</td>
+<td>
+
+Denies the find_clear command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-find-next`
+
+</td>
+<td>
+
+Enables the find_next command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-find-next`
+
+</td>
+<td>
+
+Denies the find_next command without any pre-configured scope.
 
 </td>
 </tr>
@@ -478,6 +587,32 @@ Enables the page_blocked command without any pre-configured scope.
 <td>
 
 Denies the page_blocked command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-pip`
+
+</td>
+<td>
+
+Enables the pip command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-pip`
+
+</td>
+<td>
+
+Denies the pip command without any pre-configured scope.
 
 </td>
 </tr>

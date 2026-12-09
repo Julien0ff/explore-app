@@ -1,5 +1,10 @@
 import { useRef, useState } from 'react';
-import { CaretDown, Check, Compass as CompassIcon, EyeSlash, Plus, X } from '@phosphor-icons/react';
+import { CaretDown, Check, Compass as CompassIcon, Devices, EyeSlash, Plus, PushPin, X } from '@phosphor-icons/react';
+import { useDevicesEnabled, useNow, useOtherDevices } from '../store/devices';
+import { DeviceIcon } from '../components/OtherDevices';
+import { ago } from '../lib/devices';
+import { hostOf } from '../lib/url';
+import { useSettings } from '../store/settings';
 import { useT } from '../store/settings';
 import { useSpaceTabs, useTabs, type Tab } from '../store/tabs';
 import { useThumbs } from '../store/thumbs';
@@ -71,6 +76,11 @@ function Card({ tab, active, onOpen, onClose }: { tab: Tab; active: boolean; onO
       <div className="m-card-head">
         <Favicon url={tab.url} loading={tab.loading} isPrivate={tab.isPrivate} size={14} />
         <span className="min-w-0 flex-1 truncate">{title}</span>
+        {tab.pinned && (
+          <button className="m-card-pin" onClick={() => useTabs.getState().togglePin(tab.id)} aria-label={t('Désépingler', 'Unpin')}>
+            <PushPin size={12} weight="fill" />
+          </button>
+        )}
         <button className="m-card-close" onClick={onClose} aria-label={t('Fermer l’onglet', 'Close tab')}>
           <X size={13} />
         </button>
@@ -88,6 +98,38 @@ function Card({ tab, active, onOpen, onClose }: { tab: Tab; active: boolean; onO
   );
 }
 
+/** Onglets des autres appareils du compte : une liste par appareil ; toucher un onglet l'ouvre ici. */
+function OtherDevices({ onOpen, heading }: { onOpen: (url: string) => void; heading: boolean }) {
+  const t = useT();
+  const lang = useSettings((s) => s.language);
+  const devices = useOtherDevices();
+  const now = useNow();
+  if (devices.length === 0)
+    return heading ? null : (
+      <p className="m-grid-empty">{t('Connectez-vous à Explore sur un autre appareil : ses onglets apparaîtront ici.', 'Sign in to Explore on another device: its tabs will show up here.')}</p>
+    );
+  return (
+    <section className="m-devices" aria-label={t('Onglets des autres appareils', 'Tabs from other devices')}>
+      {heading && <h2 className="m-devices-title">{t('Sur vos autres appareils', 'On your other devices')}</h2>}
+      {devices.map((device) => (
+        <div key={device.id} className="m-device">
+          <div className="m-device-head">
+            <DeviceIcon platform={device.platform} size={16} />
+            <span className="min-w-0 flex-1 truncate">{device.name}</span>
+            <span className="text-faint tabular-nums">{ago(device.updatedAt, now, lang === 'fr')}</span>
+          </div>
+          {device.tabs.map((tab, i) => (
+            <button key={`${i}-${tab.url}`} className="m-device-tab" onClick={() => onOpen(tab.url)}>
+              <Favicon url={tab.url} size={16} />
+              <span className="min-w-0 flex-1 truncate">{tab.title || hostOf(tab.url)}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** Vue des onglets : cartes sur deux colonnes, liste « Onglets » ou « Privé » au choix en haut. */
 export function TabGrid({ onDone }: { onDone: () => void }) {
   const t = useT();
@@ -97,6 +139,14 @@ export function TabGrid({ onDone }: { onDone: () => void }) {
   const activeTab = all.find((x) => x.id === activeId);
   const [list, setList] = useState<List>(activeTab?.isPrivate ? 'private' : 'normal');
   const [picking, setPicking] = useState(false);
+  const devicesOn = useDevicesEnabled();
+  const devicesView = useSettings((s) => s.devicesView);
+  /** Réglage B : la liste des appareils s'ouvre par un bouton de l'en-tête, à la place des cartes. */
+  const [showDevices, setShowDevices] = useState(false);
+  const openRemote = (url: string) => {
+    open(url);
+    onDone();
+  };
   const normal = all.filter((x) => !x.isPrivate);
   const priv = all.filter((x) => x.isPrivate);
   const shown = list === 'private' ? priv : normal;
@@ -110,7 +160,8 @@ export function TabGrid({ onDone }: { onDone: () => void }) {
     onDone();
   };
   const closeAll = () => {
-    for (const tab of shown) close(tab.id);
+    // Les onglets épinglés restent.
+    for (const tab of shown) if (!tab.pinned) close(tab.id);
     if (list === 'private') setList('normal');
   };
 
@@ -150,11 +201,28 @@ export function TabGrid({ onDone }: { onDone: () => void }) {
             </div>
           )}
         </div>
-        <button className="m-text-btn" onClick={onDone}>
-          {t('Terminé', 'Done')}
-        </button>
+        <div className="flex items-center gap-1">
+          {devicesOn && devicesView === 'button' && (
+            <button
+              className={`m-icon-btn ${showDevices ? 'is-on' : ''}`}
+              onClick={() => setShowDevices((v) => !v)}
+              aria-pressed={showDevices}
+              aria-label={t('Onglets des autres appareils', 'Tabs from other devices')}
+            >
+              <Devices size={20} />
+            </button>
+          )}
+          <button className="m-text-btn" onClick={onDone}>
+            {t('Terminé', 'Done')}
+          </button>
+        </div>
       </header>
 
+      {showDevices && devicesOn && devicesView === 'button' ? (
+        <div className="m-grid m-grid-list">
+          <OtherDevices onOpen={openRemote} heading={false} />
+        </div>
+      ) : (
       <div className="m-grid">
         {shown.map((tab) => (
           <Card key={tab.id} tab={tab} active={tab.id === activeId} onOpen={() => choose(tab.id)} onClose={() => close(tab.id)} />
@@ -166,10 +234,12 @@ export function TabGrid({ onDone }: { onDone: () => void }) {
               : t('Aucun onglet.', 'No tabs.')}
           </p>
         )}
+        {devicesOn && devicesView === 'list' && list === 'normal' && <OtherDevices onOpen={openRemote} heading />}
       </div>
+      )}
 
       <footer className="m-grid-bottom">
-        <button className="m-text-btn" onClick={closeAll} disabled={shown.length === 0}>
+        <button className="m-text-btn" onClick={closeAll} disabled={!shown.some((x) => !x.pinned)}>
           {t('Tout fermer', 'Close all')}
         </button>
         <button className="m-fab" onClick={add} aria-label={list === 'private' ? t('Nouvel onglet privé', 'New private tab') : t('Nouvel onglet', 'New tab')}>

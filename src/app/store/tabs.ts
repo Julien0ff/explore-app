@@ -25,6 +25,8 @@ export type Tab = {
   playing?: boolean;
   /** Espace auquel appartient l'onglet (Perso, Cours…). */
   space: string;
+  /** Épinglé : toujours en tête de liste, en icône, épargné par « Fermer les autres ». */
+  pinned?: boolean;
 };
 
 /** Espace : un groupe d'onglets, avec sa couleur d'accent. */
@@ -57,6 +59,8 @@ type TabsStore = {
   adopt: (id: string, url: string, opener: string) => void;
   patch: (id: string, patch: Partial<Tab>) => void;
   duplicate: (id: string) => void;
+  /** Épingle ou désépingle l'onglet (il rejoint la fin du groupe épinglé, ou le quitte). */
+  togglePin: (id: string) => void;
   closeOthers: (id: string) => void;
   split: (dir: 'row' | 'column') => void;
   unsplit: (id: string) => void;
@@ -107,12 +111,12 @@ function restore(): { tabs: Tab[]; activeId: string } {
   const fallback = blank(NEW_TAB);
   try {
     if (!useSettings.getState().restoreTabs) throw new Error('off');
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as { urls: string[]; titles: string[]; spaces?: string[]; active: number } | null;
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as { urls: string[]; titles: string[]; spaces?: string[]; pinned?: boolean[]; active: number } | null;
     if (!saved?.urls?.length) throw new Error('vide');
     const known = new Set(initialSpaces.spaces.map((x) => x.id));
     const tabs = saved.urls.map((url, i) => {
       const space = saved.spaces?.[i];
-      return { ...blank(url, false, space && known.has(space) ? space : initialSpaces.spaces[0].id), title: saved.titles?.[i] ?? '' };
+      return { ...blank(url, false, space && known.has(space) ? space : initialSpaces.spaces[0].id), title: saved.titles?.[i] ?? '', ...(saved.pinned?.[i] ? { pinned: true } : {}) };
     });
     const active = tabs[Math.min(saved.active, tabs.length - 1)] ?? tabs[0];
     currentSpace = active.space;
@@ -176,7 +180,9 @@ export const useTabs = create<TabsStore>()((set, get) => ({
     set((s) => {
       const tabs = [...s.tabs];
       const anchor = after ? tabs.findIndex((t) => t.id === after) : -1;
-      tabs.splice(anchor >= 0 ? anchor + 1 : tabs.length, 0, tab);
+      // Jamais au milieu des onglets épinglés.
+      const pins = tabs.filter((t) => t.pinned).length;
+      tabs.splice(anchor >= 0 ? Math.max(anchor + 1, pins) : tabs.length, 0, tab);
       return { tabs, activeId: focus ? tab.id : s.activeId };
     });
     if (!isInternal(url)) get().load(tab.id, url);
@@ -240,7 +246,10 @@ export const useTabs = create<TabsStore>()((set, get) => ({
       const from = tabs.findIndex((t) => t.id === id);
       if (from < 0) return s;
       const [tab] = tabs.splice(from, 1);
-      tabs.splice(Math.max(0, Math.min(toIndex, tabs.length)), 0, tab);
+      // Les épinglés restent entre eux, en tête ; les autres, après eux.
+      const pins = tabs.filter((t) => t.pinned).length;
+      const at = tab.pinned ? Math.min(toIndex, pins) : Math.max(toIndex, pins);
+      tabs.splice(Math.max(0, Math.min(at, tabs.length)), 0, tab);
       return { tabs };
     });
   },
@@ -279,7 +288,8 @@ export const useTabs = create<TabsStore>()((set, get) => ({
     set((s) => {
       const tabs = [...s.tabs];
       const anchor = tabs.findIndex((t) => t.id === opener);
-      tabs.splice(anchor >= 0 ? anchor + 1 : tabs.length, 0, tab);
+      const pins = tabs.filter((t) => t.pinned).length;
+      tabs.splice(anchor >= 0 ? Math.max(anchor + 1, pins) : tabs.length, 0, tab);
       return { tabs, activeId: id };
     });
   },
@@ -293,9 +303,21 @@ export const useTabs = create<TabsStore>()((set, get) => ({
     if (tab) get().open(tab.url, { after: id, isPrivate: tab.isPrivate });
   },
 
+  togglePin(id) {
+    set((s) => {
+      const tab = s.tabs.find((t) => t.id === id);
+      if (!tab) return s;
+      const rest = s.tabs.filter((t) => t.id !== id);
+      const pins = rest.filter((t) => t.pinned).length;
+      const next = { ...tab, pinned: !tab.pinned };
+      rest.splice(pins, 0, next);
+      return { tabs: rest };
+    });
+  },
+
   closeOthers(id) {
     const space = get().tabs.find((t) => t.id === id)?.space;
-    for (const t of get().tabs) if (t.id !== id && t.space === space) get().close(t.id);
+    for (const t of get().tabs) if (t.id !== id && t.space === space && !t.pinned) get().close(t.id);
   },
 
   split(dir) {
@@ -365,6 +387,7 @@ useTabs.subscribe((s, prev) => {
         urls: visible.map((t) => t.url),
         titles: visible.map((t) => t.title),
         spaces: visible.map((t) => t.space),
+        pinned: visible.map((t) => !!t.pinned),
         active: Math.max(0, visible.findIndex((t) => t.id === s.activeId)),
       }),
     );

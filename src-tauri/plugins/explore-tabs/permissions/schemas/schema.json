@@ -391,6 +391,54 @@
           "markdownDescription": "Denies the default_browser_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-download",
+          "markdownDescription": "Enables the download command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-download",
+          "markdownDescription": "Denies the download command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the find command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-find",
+          "markdownDescription": "Enables the find command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the find command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-find",
+          "markdownDescription": "Denies the find command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the find_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-find-clear",
+          "markdownDescription": "Enables the find_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the find_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-find-clear",
+          "markdownDescription": "Denies the find_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the find_next command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-find-next",
+          "markdownDescription": "Enables the find_next command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the find_next command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-find-next",
+          "markdownDescription": "Denies the find_next command without any pre-configured scope."
+        },
+        {
           "description": "Enables the glass command without any pre-configured scope.",
           "type": "string",
           "const": "allow-glass",
@@ -497,6 +545,18 @@
           "type": "string",
           "const": "deny-page-blocked",
           "markdownDescription": "Denies the page_blocked command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the pip command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pip",
+          "markdownDescription": "Enables the pip command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pip command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pip",
+          "markdownDescription": "Denies the pip command without any pre-configured scope."
         },
         {
           "description": "Enables the ready command without any pre-configured scope.",
@@ -607,10 +667,10 @@
           "markdownDescription": "Denies the url command without any pre-configured scope."
         },
         {
-          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-install-update`\n- `allow-shield-exceptions`\n- `allow-page-blocked`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, recherche dans la page, vidéo flottante, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-install-update`\n- `allow-shield-exceptions`\n- `allow-page-blocked`\n- `allow-find`\n- `allow-find-next`\n- `allow-find-clear`\n- `allow-pip`\n- `allow-download`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-install-update`\n- `allow-shield-exceptions`\n- `allow-page-blocked`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Onglets mobiles : pages des sites, place de l'interface, barres système, bloqueur, liens reçus, téléchargements, recherche dans la page, vidéo flottante, évènements.\n#### This default permission set includes:\n\n- `allow-open`\n- `allow-navigate`\n- `allow-show`\n- `allow-close`\n- `allow-action`\n- `allow-url`\n- `allow-capture`\n- `allow-set-ui`\n- `allow-chrome`\n- `allow-insets`\n- `allow-minimize`\n- `allow-back`\n- `allow-glass`\n- `allow-ready`\n- `allow-blocklist`\n- `allow-take-links`\n- `allow-open-outside`\n- `allow-default-browser-status`\n- `allow-default-browser-set`\n- `allow-open-download`\n- `allow-share`\n- `allow-install-update`\n- `allow-shield-exceptions`\n- `allow-page-blocked`\n- `allow-find`\n- `allow-find-next`\n- `allow-find-clear`\n- `allow-pip`\n- `allow-download`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

@@ -24,6 +24,11 @@ const COMMANDS: &[&str] = &[
     "install_update",
     "shield_exceptions",
     "page_blocked",
+    "find",
+    "find_next",
+    "find_clear",
+    "pip",
+    "download",
     "register_listener",
     "remove_listener",
 ];

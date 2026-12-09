@@ -38,6 +38,12 @@ export type TabEvents = {
   link: { url: string };
   /** Téléchargement commencé, fini ou raté ; `path` : download:<id> (gestionnaire d'Android) ou content:<uri> (fichier créé par la page). */
   download: { tab: string; url: string; filename: string; state: 'progressing' | 'completed' | 'failed'; path: string | null; size: number | null };
+  /** Recherche dans la page (Android) : résultat affiché (à partir de 1) et nombre de résultats. */
+  found: { id: string; active: number; count: number };
+  /** Appui long sur un lien ou une image (Android) : l'interface propose ses choix. */
+  longpress: { id: string; url: string | null; title: string | null; image: string | null };
+  /** Choix du menu d'appui long d'iOS : ouvrir le lien dans un nouvel onglet, derrière, ou en privé. */
+  linkopen: { id: string; url: string; mode: 'tab' | 'background' | 'private' };
   /** Mise à jour d'Explore (Android) : téléchargement, autorisation d'installer demandée, installeur ouvert. */
   update: { state: 'downloading' | 'permission' | 'installing' | 'failed' };
 };
@@ -103,6 +109,14 @@ export const tabsMobile = {
   defaultBrowserStatus: () =>
     call<{ supported: boolean; isDefault: boolean } | undefined>(plugin('default_browser_status'), {}).then((r) => r ?? { supported: false, isDefault: false }),
   defaultBrowserSet: () => call<void>(plugin('default_browser_set'), {}),
+  /** Recherche dans la page. iPhone : ouvre la barre de recherche du système (`native`). */
+  find: (id: string, query: string) => call<{ native?: boolean } | undefined>(plugin('find'), { id, query }).then((r) => r?.native === true),
+  findNext: (id: string, forward: boolean) => call<void>(plugin('find_next'), { id, forward }),
+  findClear: (id: string) => call<void>(plugin('find_clear'), { id }),
+  /** Vidéo de la page en fenêtre flottante ; faux s'il n'y a pas de vidéo. */
+  pip: (id: string) => call<{ ok: boolean } | undefined>(plugin('pip'), { id }).then((r) => r?.ok === true),
+  /** Télécharge une adresse comme si la page l'avait demandé (image d'un appui long). */
+  download: (id: string, url: string) => call<void>(plugin('download'), { id, url }),
   /** Passe l'app en arrière-plan (retour Android sans rien à fermer). */
   minimize: () => call<void>(plugin('minimize'), {}),
   async on<K extends keyof TabEvents>(event: K, cb: (payload: TabEvents[K]) => void): Promise<() => void> {

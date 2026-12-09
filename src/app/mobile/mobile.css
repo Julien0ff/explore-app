@@ -314,6 +314,49 @@ html.mobile #root {
   opacity: 0.35;
 }
 
+/* Appui long sur un lien : une liste plutôt que la grille du menu. */
+.m-link-sheet {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.m-link-sheet .m-menu-item {
+  flex-direction: row;
+  gap: 14px;
+  padding: 0 12px;
+  min-height: 48px;
+  font-size: 15px;
+  text-align: left;
+}
+.m-link-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 12px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Rechercher dans la page : la barre prend la place de l'îlot, au-dessus du clavier. */
+.m-find {
+  gap: 2px;
+}
+.m-find-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 6px;
+  background: transparent;
+  font-size: 16px;
+  color: var(--fg);
+  outline: none;
+}
+.m-find-input::placeholder {
+  color: var(--faint);
+}
+.m-find-input.is-none {
+  color: var(--danger, #f0806f);
+}
+
 /* Vue des onglets. */
 .m-grid-screen {
   position: fixed;
@@ -389,6 +432,65 @@ html.mobile #root {
   gap: 12px;
   padding: 4px 14px 14px;
 }
+.m-grid-list {
+  display: block;
+}
+.m-icon-btn.is-on {
+  background: var(--raised);
+  color: var(--accent);
+}
+/* Onglets des autres appareils : sous les cartes (réglage A) ou à leur place (réglage B). */
+.m-devices {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 10px;
+}
+.m-devices-title {
+  margin: 6px 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+  text-transform: uppercase;
+}
+.m-device {
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.m-device-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  font-weight: 600;
+  color: var(--fg);
+  border-bottom: 1px solid var(--line);
+}
+.m-device-head .text-faint {
+  font-weight: 400;
+  font-size: 13px;
+}
+.m-device-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  text-align: left;
+  color: var(--fg);
+}
+.m-device-tab + .m-device-tab {
+  border-top: 1px solid var(--line);
+}
+.m-device-tab:active {
+  background: var(--hover);
+}
 .m-grid-empty {
   grid-column: 1 / -1;
   padding: 40px 20px;
@@ -428,6 +530,14 @@ html.mobile #root {
   height: 28px;
   border-radius: 8px;
   color: var(--muted);
+}
+.m-card-pin {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  margin-right: -6px;
+  color: var(--accent);
 }
 .m-card-shot {
   aspect-ratio: 3 / 4;

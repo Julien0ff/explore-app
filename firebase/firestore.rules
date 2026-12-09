@@ -18,6 +18,18 @@ service cloud.firestore {
         && request.resource.data.url is string && request.resource.data.url.size() <= 4096
         && request.resource.data.title is string && request.resource.data.title.size() <= 1024;
     }
+    // Onglets ouverts sur chaque appareil du compte (onglets des autres appareils).
+    match /users/{uid}/devices/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && id.size() <= 40
+        && request.resource.data.keys().hasOnly(['name', 'platform', 'tabs', 'active', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.platform in ['windows', 'mac', 'linux', 'android', 'ios']
+        && request.resource.data.tabs is list && request.resource.data.tabs.size() <= 100
+        && request.resource.data.active is int
+        && request.resource.data.updatedAt == request.time;
+    }
 
     // --- Site lunaverse ---
     // Avis : lisibles par tous. On peut en publier un nouveau, au bon format,

@@ -8,7 +8,10 @@ import {
   DownloadSimple,
   EyeSlash,
   GearSix,
+  MagnifyingGlass,
+  PictureInPicture,
   Plus,
+  PushPin,
   ShareNetwork,
   ShieldCheck,
   ShieldSlash,
@@ -29,10 +32,12 @@ type Props = {
   onClose: () => void;
   /** Ouvre une page interne dans un nouvel onglet ; le retour Android y ramène à l'onglet actuel. */
   onPage: (url: string) => void;
+  /** Rechercher dans la page. */
+  onFind: () => void;
 };
 
 /** Menu de l'îlot (⋮) : actions de la page, nouveaux onglets, pages d'Explore. */
-export function Menu({ tab, onClose, onPage }: Props) {
+export function Menu({ tab, onClose, onPage, onFind }: Props) {
   const t = useT();
   const web = !isInternal(tab.url);
   const bookmarked = useLibrary((s) => (web ? s.isBookmarked(tab.url) : undefined));
@@ -89,6 +94,29 @@ export function Menu({ tab, onClose, onPage }: Props) {
       label: t('Partager', 'Share'),
       onSelect: run(() => void tabsMobile.share(tab.url, tab.title)),
       disabled: !web,
+    },
+    {
+      icon: <MagnifyingGlass size={20} />,
+      label: t('Rechercher dans la page', 'Find in page'),
+      onSelect: run(onFind),
+      disabled: !web || !tab.native,
+    },
+    {
+      icon: <PictureInPicture size={20} />,
+      label: t('Vidéo flottante', 'Floating video'),
+      onSelect: run(
+        () =>
+          void tabsMobile.pip(tab.id).then(
+            (ok) => !ok && useUi.getState().notify(t('Aucune vidéo sur cette page', 'No video on this page')),
+            () => undefined
+          )
+      ),
+      disabled: !web || !tab.native,
+    },
+    {
+      icon: <PushPin size={20} weight={tab.pinned ? 'fill' : 'bold'} />,
+      label: tab.pinned ? t('Désépingler l’onglet', 'Unpin tab') : t('Épingler l’onglet', 'Pin tab'),
+      onSelect: run(() => useTabs.getState().togglePin(tab.id)),
     },
     {
       icon: <Plus size={20} />,

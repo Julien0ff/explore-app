@@ -86,6 +86,12 @@ export type Settings = {
   /** Barre d'adresse : le domaine seul, centré ; l'adresse complète au survol et au clic. */
   compactAddress: boolean;
   cloudSync: boolean;
+  /** Onglets ouverts ici visibles sur les autres appareils du compte (et les leurs, ici). */
+  shareTabs: boolean;
+  /** Nom de cet appareil pour les autres ; vide : nom par défaut (« PC Windows », « iPhone »…). */
+  deviceName: string;
+  /** Onglets des autres appareils : sous les onglets (`list`) ou derrière un bouton de la barre d'outils (`button`). */
+  devicesView: 'list' | 'button';
   restoreTabs: boolean;
   /** Minutes d'inactivité avant de mettre un onglet en veille (0 : jamais). */
   sleepAfter: number;
@@ -121,6 +127,9 @@ export const DEFAULT_SETTINGS: Settings = {
   shieldOff: [],
   compactAddress: true,
   cloudSync: true,
+  shareTabs: true,
+  deviceName: '',
+  devicesView: 'list',
   restoreTabs: true,
   sleepAfter: 30,
   readerDark: true,

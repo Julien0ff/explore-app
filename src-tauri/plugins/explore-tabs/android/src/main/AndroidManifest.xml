@@ -21,7 +21,12 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/explore_update_paths" />
         </provider>
         <!-- Ajouté à l'activité de l'app (fusion des manifestes) : -->
-        <activity android:name="com.explore.browser.MainActivity" android:exported="true">
+        <!-- Vidéo flottante : l'activité peut passer en fenêtre « image dans l'image ». -->
+        <activity
+            android:name="com.explore.browser.MainActivity"
+            android:exported="true"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true">
             <!-- Explore navigateur : liens web ouverts depuis les autres apps. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

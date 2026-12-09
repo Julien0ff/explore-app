@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.PictureInPictureParams
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -23,9 +24,13 @@ import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.provider.Settings
 import android.util.Base64
+import android.util.Rational
+import android.view.HapticFeedbackConstants
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -46,6 +51,9 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
@@ -94,6 +102,14 @@ class ActionArgs {
   lateinit var id: String
   /** back, forward, reload ou stop. */
   lateinit var type: String
+}
+
+@InvokeArg
+class FindArgs {
+  lateinit var id: String
+  var query: String = ""
+  /** Résultat suivant (vrai) ou précédent. */
+  var forward: Boolean = true
 }
 
 @InvokeArg
@@ -178,6 +194,24 @@ private const val ROLE_REQUEST = 4242
 /** Marque posée sur un intent déjà traité (pas de deuxième ouverture du même lien). */
 private const val HANDLED = "com.explore.tabs.handled"
 
+/**
+ * Vidéo flottante : la vidéo qui joue (sinon la plus grande) occupe toute la page, sur fond noir, le temps
+ * que la fenêtre flottante d'Android l'affiche. Rend son rapport largeur / hauteur, ou null sans vidéo.
+ */
+private const val PIP_ENTER_JS = """(function(){var vs=[].slice.call(document.querySelectorAll('video')).filter(function(v){return v.videoWidth>0});
+if(!vs.length)return null;var v=vs.filter(function(x){return !x.paused})[0]||vs.sort(function(a,b){return b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight})[0];
+var st=document.createElement('style');st.textContent='html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}'+
+'video[data-explore-pip]{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;'+
+'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;transform:none!important;'+
+'z-index:2147483647!important;background:#000!important;object-fit:contain!important}';
+v.setAttribute('data-explore-pip','');document.documentElement.appendChild(st);window.__explorePip=st;if(v.paused)v.play();
+return v.videoWidth/v.videoHeight;})()"""
+
+private const val PIP_EXIT_JS = """(function(){var st=window.__explorePip;if(st)st.remove();window.__explorePip=null;
+[].forEach.call(document.querySelectorAll('video[data-explore-pip]'),function(v){v.removeAttribute('data-explore-pip')});})()"""
+
+private const val PAUSE_MEDIA_JS = """[].forEach.call(document.querySelectorAll('video,audio'),function(m){m.pause()})"""
+
 /** Un onglet : sa WebView, dans un cadre « tirer pour recharger ». */
 private class Site(
   val id: String,
@@ -246,6 +280,10 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   /** Vidéo en plein écran (onShowCustomView). */
   private var fullscreen: View? = null
   private var fullscreenDone: WebChromeClient.CustomViewCallback? = null
+  /** Onglet dont la vidéo est dans la fenêtre flottante (menu « Vidéo flottante »). */
+  private var pipTab: String? = null
+  private val pipSupported get() =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
   private val density get() = activity.resources.displayMetrics.density
   private val privateProfiles by lazy { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }
   /** Flou demandé (îlot, pastille, plein écran) et zone floutée actuelle, en px dans le calque des sites. */
@@ -412,6 +450,12 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
         goBack(fromUi = false)
       }
     })
+
+    // Fenêtre flottante refermée ou ramenée en plein écran : la page reprend sa place.
+    (activity as? ComponentActivity)?.addOnPictureInPictureModeChangedListener { info ->
+      if (!info.isInPictureInPictureMode) root.post { leftPip() }
+    }
+    installShortcuts()
 
     receive(activity.intent)
     ContextCompat.registerReceiver(activity, downloadDone, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED)
@@ -730,7 +774,198 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   override fun onPause() {
+    // En fenêtre flottante, la vidéo continue.
+    if (inPip()) return
     for (site in tabs.values) site.view.onPause()
+  }
+
+  private fun inPip() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode
+
+  // ── Raccourcis de l'icône (appui long sur Explore dans le lanceur) ───────────────────────────
+
+  private fun installShortcuts() {
+    runCatching {
+      val make = { id: String, label: String, link: String, icon: Int, rank: Int ->
+        ShortcutInfoCompat.Builder(activity, id)
+          .setShortLabel(label)
+          .setIcon(IconCompat.createWithResource(activity, icon))
+          .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse(link)).setClass(activity, activity.javaClass))
+          .setRank(rank)
+          .build()
+      }
+      ShortcutManagerCompat.setDynamicShortcuts(
+        activity,
+        listOf(
+          make("search", if (fr) "Rechercher" else "Search", "explore://search", R.drawable.explore_shortcut_search, 0),
+          make("new-tab", if (fr) "Nouvel onglet" else "New tab", "explore://new-tab", R.drawable.explore_shortcut_tab, 1),
+          make("private-tab", if (fr) "Onglet privé" else "Private tab", "explore://private-tab", R.drawable.explore_shortcut_private, 2),
+        ),
+      )
+    }
+  }
+
+  // ── Vidéo flottante (image dans l'image) ─────────────────────────────────────────────────────
+
+  private fun pipParams(ratio: Double, auto: Boolean = false): PictureInPictureParams {
+    val r = ratio.coerceIn(0.42, 2.38)
+    val builder = PictureInPictureParams.Builder().setAspectRatio(Rational((r * 1000).toInt(), 1000))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(auto).setSeamlessResizeEnabled(true)
+    return builder.build()
+  }
+
+  /** Vidéo en plein écran : en quittant Explore (bouton d'accueil), elle passe d'elle-même en fenêtre flottante (Android 12+). */
+  private fun autoPip(on: Boolean) {
+    if (!pipSupported || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    runCatching { activity.setPictureInPictureParams(pipParams(16.0 / 9.0, auto = on)) }
+  }
+
+  /** Menu « Vidéo flottante » : la vidéo de la page passe dans une fenêtre flottante, Explore en arrière-plan. */
+  @Command
+  fun pip(invoke: Invoke) {
+    val args = invoke.parseArgs(TabArgs::class.java)
+    activity.runOnUiThread {
+      val site = tabs[args.id]
+      if (site == null || !pipSupported) return@runOnUiThread invoke.resolve(JSObject().put("ok", false))
+      // Vidéo déjà en plein écran : elle seule est affichée, la fenêtre flottante la reprend telle quelle.
+      if (fullscreen != null) {
+        val ok = runCatching { activity.enterPictureInPictureMode(pipParams(16.0 / 9.0)) }.getOrDefault(false)
+        return@runOnUiThread invoke.resolve(JSObject().put("ok", ok))
+      }
+      site.view.evaluateJavascript(PIP_ENTER_JS) { result ->
+        val ratio = result?.toDoubleOrNull()
+        if (ratio == null || ratio <= 0.0) return@evaluateJavascript invoke.resolve(JSObject().put("ok", false))
+        pipTab = site.id
+        // Rien que la page, sur tout l'écran : ni interface, ni flou, ni marges.
+        ui.visibility = View.INVISIBLE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) sites.setRenderEffect(null)
+        (sites.layoutParams as? FrameLayout.LayoutParams)?.let {
+          it.topMargin = 0
+          it.bottomMargin = 0
+          sites.layoutParams = it
+        }
+        val ok = runCatching { activity.enterPictureInPictureMode(pipParams(ratio)) }.getOrDefault(false)
+        if (!ok) leftPip()
+        invoke.resolve(JSObject().put("ok", ok))
+      }
+    }
+  }
+
+  /** Retour de la fenêtre flottante : la page reprend sa place ; fenêtre fermée (Explore pas au premier plan), la vidéo s'arrête. */
+  private fun leftPip() {
+    val id = pipTab
+    pipTab = null
+    if (id != null) {
+      tabs[id]?.view?.evaluateJavascript(PIP_EXIT_JS, null)
+      ui.visibility = View.VISIBLE
+      (sites.layoutParams as? FrameLayout.LayoutParams)?.let {
+        it.topMargin = sitesTop
+        sites.layoutParams = it
+      }
+      siteBottom = -1
+      applyLayout()
+      glassTarget?.let { setGlass(it, animate = false) }
+    }
+    root.postDelayed({
+      val resumed = (activity as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) != false
+      if (!resumed) {
+        (id ?: active)?.let { tabs[it] }?.view?.evaluateJavascript(PAUSE_MEDIA_JS, null)
+        if (fullscreen != null) exitFullscreen()
+      }
+    }, 500L)
+  }
+
+  // ── Rechercher dans la page ──────────────────────────────────────────────────────────────────
+
+  @Command
+  fun find(invoke: Invoke) {
+    val args = invoke.parseArgs(FindArgs::class.java)
+    activity.runOnUiThread {
+      val view = tabs[args.id]?.view
+      when {
+        view == null -> Unit
+        args.query.isEmpty() -> {
+          view.clearMatches()
+          trigger("found", JSObject().put("id", args.id).put("active", 0).put("count", 0))
+        }
+        else -> view.findAllAsync(args.query)
+      }
+      invoke.resolve()
+    }
+  }
+
+  @Command
+  fun findNext(invoke: Invoke) {
+    val args = invoke.parseArgs(FindArgs::class.java)
+    activity.runOnUiThread {
+      tabs[args.id]?.view?.findNext(args.forward)
+      invoke.resolve()
+    }
+  }
+
+  @Command
+  fun findClear(invoke: Invoke) {
+    val args = invoke.parseArgs(TabArgs::class.java)
+    activity.runOnUiThread {
+      tabs[args.id]?.view?.clearMatches()
+      invoke.resolve()
+    }
+  }
+
+  // ── Appui long sur un lien ou une image ──────────────────────────────────────────────────────
+
+  private fun isWeb(url: String?) = url != null && (url.startsWith("https://") || url.startsWith("http://"))
+
+  /** Appui long : l'interface affiche ses choix (nouvel onglet, privé, copier, partager, image…). */
+  private fun pressed(id: String, view: WebView, link: String?, title: String?, image: String?) {
+    if (link == null && image == null) return
+    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    trigger(
+      "longpress",
+      JSObject()
+        .put("id", id)
+        .put("url", link ?: JSONObject.NULL)
+        .put("title", title?.take(300) ?: JSONObject.NULL)
+        .put("image", image ?: JSONObject.NULL),
+    )
+  }
+
+  private fun onLongPress(id: String, view: WebView): Boolean {
+    val hit = view.hitTestResult
+    return when (hit.type) {
+      WebView.HitTestResult.SRC_ANCHOR_TYPE, WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+        val image = if (hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) hit.extra?.takeIf { isWeb(it) } else null
+        val direct = if (hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE) hit.extra else null
+        // Lien javascript:, mailto:… : le comportement normal de la page.
+        if (direct != null && !isWeb(direct)) return false
+        // Adresse et texte du lien touché (la page les donne par message).
+        val handler = Handler(Looper.getMainLooper()) { msg ->
+          val link = msg.data.getString("url")?.takeIf { isWeb(it) } ?: direct
+          pressed(id, view, link, msg.data.getString("title")?.trim()?.ifEmpty { null }, image)
+          true
+        }
+        view.requestFocusNodeHref(handler.obtainMessage())
+        true
+      }
+      WebView.HitTestResult.IMAGE_TYPE -> {
+        val image = hit.extra?.takeIf { isWeb(it) } ?: return false
+        pressed(id, view, null, null, image)
+        true
+      }
+      else -> false
+    }
+  }
+
+  /** Télécharge une adresse (image d'un appui long) comme un téléchargement lancé par la page. */
+  @Command
+  fun download(invoke: Invoke) {
+    val args = invoke.parseArgs(TabArgs::class.java)
+    activity.runOnUiThread {
+      val site = tabs[args.id]
+      val url = args.url
+      if (site == null || !isWeb(url)) return@runOnUiThread invoke.reject("adresse refusée")
+      download(site, url!!, site.view.settings.userAgentString, null, null, 0)
+      invoke.resolve()
+    }
   }
 
   override fun onResume() {
@@ -761,7 +996,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     val usable = root.width - insetLeft - insetRight
     val frameWidth = minOf(usable - 2 * px(l.margin), px(l.frame)).coerceAtLeast(0)
     val side = (usable - frameWidth) / 2
-    val bottom = (root.height - px(l.bottom) - insetBottom).toFloat()
+    // Clavier ouvert (recherche dans la page) : le cadre se pose au-dessus.
+    val bottom = (root.height - px(l.bottom) - maxOf(insetBottom, insetIme)).toFloat()
     val top = bottom - px(l.height)
     return if (l.anchor == "bottom-right") {
       val right = (root.width - side - insetRight).toFloat()
@@ -1113,6 +1349,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   private fun exitFullscreen() {
+    autoPip(false)
     fullscreen?.let { root.removeView(it) }
     fullscreen = null
     fullscreenDone?.onCustomViewHidden()
@@ -1252,6 +1489,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
           hide(WindowInsetsCompat.Type.systemBars())
           systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        autoPip(true)
       }
 
       override fun onHideCustomView() {
@@ -1271,6 +1509,10 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       }
     }
     view.setOnScrollChangeListener { _, _, y, _, oldY -> report(y, (y - oldY) / density) }
+    view.setFindListener { current, count, done ->
+      if (done) trigger("found", JSObject().put("id", id).put("active", if (count > 0) current + 1 else 0).put("count", count))
+    }
+    view.setOnLongClickListener { onLongPress(id, view) }
     // Après un appui (fenêtre d'accueil fermée, menu…), une barre du bas a pu apparaître ou disparaître.
     view.setOnTouchListener { _, event ->
       if (event.actionMasked == MotionEvent.ACTION_UP) checkBottomBar(id, 400L, 1200L)

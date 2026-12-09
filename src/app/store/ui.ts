@@ -30,6 +30,9 @@ type UiStore = {
   pushDown: number;
   toast: Toast | null;
   findOpen: boolean;
+  /** Mobile : demande d'ouvrir le panneau d'adresse (raccourci « Rechercher » de l'icône). */
+  addressRequest: number;
+  requestAddress: () => void;
   capture: Capture | null;
   setCapture: (c: Capture | null) => void;
   togglePanel: (p: Exclude<SidePanel, null>) => void;
@@ -54,6 +57,8 @@ export const useUi = create<UiStore>()((set) => ({
   pushDown: 0,
   toast: null,
   findOpen: false,
+  addressRequest: 0,
+  requestAddress: () => set((s) => ({ addressRequest: s.addressRequest + 1 })),
   capture: null,
   setCapture: (capture) =>
     set((s) => {

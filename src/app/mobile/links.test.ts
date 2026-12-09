@@ -5,6 +5,12 @@ describe('incoming', () => {
   it('passe les retours de connexion au compte', () => {
     expect(incoming('explore://auth?state=x&id_token=y')).toEqual({ kind: 'auth', href: 'explore://auth?state=x&id_token=y' });
   });
+  it('reconnaît les raccourcis de l’icône', () => {
+    expect(incoming('explore://new-tab')).toEqual({ kind: 'shortcut', action: 'new-tab' });
+    expect(incoming('explore://private-tab')).toEqual({ kind: 'shortcut', action: 'private-tab' });
+    expect(incoming('explore://search/')).toEqual({ kind: 'shortcut', action: 'search' });
+    expect(incoming('explore://search-evil')).toBeNull();
+  });
   it('ouvre les adresses web dans un onglet', () => {
     expect(incoming('https://fr.wikipedia.org/wiki/Boussole')).toEqual({ kind: 'open', url: 'https://fr.wikipedia.org/wiki/Boussole' });
     expect(incoming('http://exemple.fr')).toEqual({ kind: 'open', url: 'http://exemple.fr' });

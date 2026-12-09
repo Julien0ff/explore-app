@@ -14,6 +14,10 @@ import { auth, cloudConfigured } from '../lib/cloud';
 import { THEMES } from '../lib/theme';
 import { isIOS, isMobile } from '../lib/platform';
 import { Switch } from '../components/SidePanel';
+import { DeviceIcon } from '../components/OtherDevices';
+import { deviceId, deviceName, forgetThisDevice, useDevices, useNow } from '../store/devices';
+import { ago } from '../lib/devices';
+import { cloud } from '../lib/cloud';
 
 type Section = 'general' | 'appearance' | 'shortcuts' | 'privacy' | 'account' | 'labs' | 'about';
 
@@ -424,6 +428,129 @@ function Privacy() {
   );
 }
 
+/** Aperçu des deux façons de montrer les onglets des autres appareils : sous les onglets (A) ou derrière un bouton (B). */
+function DevicesViewPicker() {
+  const t = useT();
+  const { devicesView, set } = useSettings();
+  const line = (w: string, accent = false) => <span className={`block h-1.5 rounded-[2px] ${accent ? 'bg-accent/80' : 'bg-fg/20'}`} style={{ width: w }} />;
+  const options: ['list' | 'button', string, string][] = isMobile
+    ? [
+        ['list', t('Sous les onglets', 'Below your tabs'), t('Une section sous la grille des onglets.', 'A section below the tab grid.')],
+        ['button', t('Derrière un bouton', 'Behind a button'), t('Un bouton en haut de la vue des onglets.', 'A button at the top of the tab view.')],
+      ]
+    : [
+        ['list', t('Sous les onglets', 'Below your tabs'), t('Une catégorie repliable par appareil, dans la barre latérale.', 'A collapsible group per device, in the sidebar.')],
+        ['button', t('Bouton « appareils »', '“Devices” button'), t('Dans la barre d’outils, avec « Reprendre » sur le nouvel onglet.', 'In the toolbar, with “Pick up” on the new tab page.')],
+      ];
+  return (
+    <div className="grid grid-cols-2 gap-3 py-3.5" role="radiogroup" aria-label={t('Affichage des onglets des autres appareils', 'Tabs from other devices display')}>
+      {options.map(([value, label, hint]) => {
+        const selected = devicesView === value;
+        return (
+          <button
+            key={value}
+            role="radio"
+            aria-checked={selected}
+            onClick={() => set({ devicesView: value })}
+            className={`group flex flex-col gap-2 rounded-ctl p-1.5 text-left transition-colors ${selected ? 'text-fg' : 'text-muted hover:text-fg'}`}
+          >
+            <span
+              className={`relative flex overflow-hidden rounded-[7px] border-2 bg-base transition-[border-color,transform] duration-200 group-active:scale-[0.98] ${
+                isMobile ? 'mx-auto aspect-[9/14] w-24 flex-col' : 'aspect-[16/9] w-full'
+              } ${selected ? 'border-accent' : 'border-line group-hover:border-line-strong'}`}
+            >
+              {isMobile ? (
+                <>
+                  <span className="flex h-[12%] items-center justify-end gap-1 px-1.5">
+                    {value === 'button' && <span className="size-2 rounded-[2px] bg-accent/80" />}
+                    <span className="h-1 w-3 rounded-full bg-fg/25" />
+                  </span>
+                  <span className="grid grid-cols-2 gap-1 px-1.5">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span key={i} className="aspect-[3/4] rounded-[3px] bg-surface" />
+                    ))}
+                  </span>
+                  {value === 'list' && (
+                    <span className="mx-1.5 mt-1.5 flex flex-col gap-1 rounded-[3px] bg-surface p-1">
+                      {line('60%', true)}
+                      {line('85%')}
+                      {line('70%')}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="flex w-[30%] shrink-0 flex-col gap-1 border-r border-line bg-surface p-1">
+                    {line('100%', true)}
+                    {line('100%')}
+                    {line('100%')}
+                    {value === 'list' && (
+                      <span className="mt-auto flex flex-col gap-1 border-t border-line pt-1">
+                        {line('70%', true)}
+                        {line('90%')}
+                        {line('80%')}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex flex-1 flex-col">
+                    <span className="flex items-center gap-1 p-1">
+                      <span className="h-1.5 flex-1 rounded-full bg-fg/15" />
+                      {value === 'button' && <span className="size-2 rounded-[2px] bg-accent/80" />}
+                    </span>
+                    <span className="mx-1 flex flex-1 flex-col items-center justify-center rounded-[3px] bg-surface/60">
+                      {value === 'button' && <span className="h-2.5 w-[60%] rounded-[3px] border border-accent/60 bg-surface" />}
+                    </span>
+                  </span>
+                </>
+              )}
+            </span>
+            <span>
+              <span className="block text-[12.5px] text-fg">{label}</span>
+              <span className="block text-[12px] text-muted">{hint}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Appareils du compte : celui-ci et les autres, avec la date de leur dernière synchro. */
+function DeviceList({ uid }: { uid: string }) {
+  const t = useT();
+  const lang = useSettings((s) => s.language);
+  const all = useDevices((s) => s.all);
+  const now = useNow();
+  const me = deviceId();
+  if (all.length === 0) return null;
+  return (
+    <div className="py-3.5">
+      <div className="mb-2 text-fg">{t('Appareils', 'Devices')}</div>
+      <ul className="flex flex-col gap-1">
+        {all.map((d) => (
+          <li key={d.id} className="flex items-center gap-3 rounded-ctl bg-raised/50 px-3 py-2">
+            <DeviceIcon platform={d.platform} size={16} className="text-muted" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-fg">
+                {d.id === me ? deviceName() : d.name}
+                {d.id === me && <span className="ml-2 text-xs text-accent">{t('cet appareil', 'this device')}</span>}
+              </span>
+              <span className="block text-xs text-muted">
+                {t(`${d.tabs.length} onglet${d.tabs.length > 1 ? 's' : ''}`, `${d.tabs.length} tab${d.tabs.length > 1 ? 's' : ''}`)} · {ago(d.updatedAt, now, lang === 'fr')}
+              </span>
+            </span>
+            {d.id !== me && (
+              <button className="btn" title={t('Il réapparaîtra s’il se synchronise de nouveau.', 'It comes back if it syncs again.')} onClick={() => void cloud.removeDevice(uid, d.id)}>
+                {t('Retirer', 'Remove')}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Account() {
   const t = useT();
   const s = useSettings();
@@ -454,6 +581,38 @@ function Account() {
       <Row label={t('Synchroniser historique et favoris', 'Sync history and bookmarks')}>
         <Switch checked={s.cloudSync} onChange={(cloudSync) => s.set({ cloudSync })} label={t('Synchronisation', 'Sync')} />
       </Row>
+      <Row
+        label={t('Partager mes onglets entre mes appareils', 'Share my tabs across my devices')}
+        hint={t('Les onglets ouverts ici apparaissent sur vos autres appareils, et inversement. Jamais les onglets privés.', 'Tabs open here show up on your other devices, and the other way round. Never private tabs.')}
+      >
+        <Switch
+          checked={s.shareTabs}
+          onChange={(shareTabs) => {
+            if (!shareTabs) forgetThisDevice();
+            s.set({ shareTabs });
+          }}
+          label={t('Partager les onglets', 'Share tabs')}
+        />
+      </Row>
+      {s.shareTabs && s.cloudSync && (
+        <>
+          <Row label={t('Nom de cet appareil', 'This device’s name')} hint={t('Celui que vos autres appareils affichent.', 'The one your other devices show.')}>
+            <input
+              className="field w-48"
+              value={s.deviceName}
+              maxLength={60}
+              placeholder={deviceName()}
+              onChange={(e) => s.set({ deviceName: e.target.value })}
+              aria-label={t('Nom de cet appareil', 'This device’s name')}
+            />
+          </Row>
+          <div className="border-b border-line pt-3.5">
+            <div className="text-fg">{t('Onglets des autres appareils', 'Tabs from other devices')}</div>
+            <DevicesViewPicker />
+          </div>
+          <DeviceList uid={account.id} />
+        </>
+      )}
       <Row label={t('Récupérer les données du compte', 'Fetch account data')}>
         <button
           className="btn"

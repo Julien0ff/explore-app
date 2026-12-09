@@ -5,7 +5,8 @@ import { finishSignIn } from '../hooks/useAccount';
 import { useLibrary } from '../store/library';
 import { useSettings } from '../store/settings';
 import { useTabs } from '../store/tabs';
-import { SEARCH_ENGINES } from '../lib/url';
+import { NEW_TAB, SEARCH_ENGINES } from '../lib/url';
+import { useUi } from '../store/ui';
 import { tabsMobile } from './bridge';
 import { fileOnlyTab, incoming } from './links';
 import { openers } from './popups';
@@ -20,6 +21,10 @@ export function openIncoming(raw: string) {
   switch (what.kind) {
     case 'auth':
       return void finishSignIn(what.href, translate);
+    case 'shortcut':
+      tabs.open(NEW_TAB, { isPrivate: what.action === 'private-tab' });
+      if (what.action === 'search') useUi.getState().requestAddress();
+      return;
     case 'open':
       return void tabs.open(what.url);
     case 'go':

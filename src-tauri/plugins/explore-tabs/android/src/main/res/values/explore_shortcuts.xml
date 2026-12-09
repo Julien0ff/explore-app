@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Raccourcis de l'icône d'Explore (appui long) : fond bleu nuit, pictogramme blanc. -->
+    <color name="explore_shortcut_bg">#0D1426</color>
+</resources>

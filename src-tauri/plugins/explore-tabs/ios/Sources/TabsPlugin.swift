@@ -30,6 +30,12 @@ struct ActionArgs: Decodable {
   let type: String
 }
 
+struct FindArgs: Decodable {
+  let id: String
+  let query: String?
+  let forward: Bool?
+}
+
 struct BackArgs: Decodable {
   let fromUi: Bool?
 }
@@ -75,6 +81,14 @@ private let RULES_ID = "explore-shield"
 
 /// Barre fixée en bas de la page (YouTube, Instagram, barres qui flottent un peu au-dessus du bord) :
 /// l'îlot ne doit pas la couvrir. Même test qu'Android.
+/// Vidéo flottante : la vidéo qui joue (sinon la première) passe en image dans l'image ; un second appel l'en sort.
+private let PIP_JS = """
+(function(){var vs=[].slice.call(document.querySelectorAll('video'));var v=vs.filter(function(x){return !x.paused})[0]||vs[0];
+if(!v)return false;if(v.webkitPresentationMode==='picture-in-picture'){v.webkitSetPresentationMode('inline');return true}
+if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){v.webkitSetPresentationMode('picture-in-picture');return true}
+if(v.requestPictureInPicture){v.requestPictureInPicture();return true}return false})()
+"""
+
 private let BOTTOM_BAR_JS = """
 (function(){var h=innerHeight,w=innerWidth,hit=false;
 [6,24,44].forEach(function(d){[0.15,0.5,0.85].forEach(function(f){if(hit)return;var els=document.elementsFromPoint(w*f,h-d);
@@ -472,6 +486,7 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
       let c = WKWebViewConfiguration()
       c.websiteDataStore = dataStore(incognito: incognito)
       c.allowsInlineMediaPlayback = true
+      c.allowsPictureInPictureMediaPlayback = true
       c.mediaTypesRequiringUserActionForPlayback = .all
       // Comme Safari : certains sites (Google) servent moins bien une vue web sans ce suffixe.
       c.applicationNameForUserAgent = "Version/17.0 Mobile/15E148 Safari/604.1"
@@ -626,6 +641,25 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
     return child.view
   }
 
+  /// Appui long sur un lien : les choix d'Explore (nouvel onglet, arrière-plan, privé), copier, partager.
+  func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+    guard let url = elementInfo.linkURL, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let site = site(for: webView) else {
+      return completionHandler(nil)
+    }
+    let fr = self.fr
+    let open = { [weak self] (mode: String) in
+      self?.trigger("linkopen", data: ["id": site.id, "url": url.absoluteString, "mode": mode])
+    }
+    let menu = UIMenu(title: url.absoluteString, children: [
+      UIAction(title: fr ? "Ouvrir dans un nouvel onglet" : "Open in new tab", image: UIImage(systemName: "plus.square.on.square")) { _ in open("tab") },
+      UIAction(title: fr ? "Ouvrir en arrière-plan" : "Open in background", image: UIImage(systemName: "square.on.square")) { _ in open("background") },
+      UIAction(title: fr ? "Ouvrir dans un onglet privé" : "Open in private tab", image: UIImage(systemName: "eye.slash")) { _ in open("private") },
+      UIAction(title: fr ? "Copier le lien" : "Copy link", image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.url = url },
+      UIAction(title: fr ? "Partager…" : "Share…", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.presentShare(url) },
+    ])
+    completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu })
+  }
+
   func webViewDidClose(_ webView: WKWebView) {
     guard let site = site(for: webView) else { return }
     trigger("closed", data: ["id": site.id])
@@ -727,11 +761,76 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
   @objc public func share(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(UrlArgs.self)
     DispatchQueue.main.async {
-      guard let url = URL(string: args.url), let presenter = self.presenter else { return invoke.resolve() }
-      let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-      sheet.popoverPresentationController?.sourceView = self.host
-      sheet.popoverPresentationController?.sourceRect = CGRect(x: self.host.bounds.midX, y: self.host.bounds.maxY - 80, width: 1, height: 1)
-      presenter.present(sheet, animated: true)
+      if let url = URL(string: args.url) { self.presentShare(url) }
+      invoke.resolve()
+    }
+  }
+
+  private func presentShare(_ url: URL) {
+    guard let presenter = presenter else { return }
+    let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    sheet.popoverPresentationController?.sourceView = host
+    sheet.popoverPresentationController?.sourceRect = CGRect(x: host.bounds.midX, y: host.bounds.maxY - 80, width: 1, height: 1)
+    presenter.present(sheet, animated: true)
+  }
+
+  // MARK: Rechercher dans la page (barre de recherche d'iOS 16 et plus)
+
+  @objc public func find(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(FindArgs.self)
+    DispatchQueue.main.async {
+      guard let view = self.tabs[args.id]?.view else { return invoke.resolve(["native": false]) }
+      if #available(iOS 16.0, *) {
+        view.isFindInteractionEnabled = true
+        view.findInteraction?.presentFindNavigator(showingReplace: false)
+        invoke.resolve(["native": true])
+      } else {
+        invoke.resolve(["native": false])
+      }
+    }
+  }
+
+  @objc public func findNext(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(FindArgs.self)
+    DispatchQueue.main.async {
+      if #available(iOS 16.0, *), let find = self.tabs[args.id]?.view.findInteraction {
+        if args.forward ?? true { find.findNext() } else { find.findPrevious() }
+      }
+      invoke.resolve()
+    }
+  }
+
+  @objc public func findClear(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(TabArgs.self)
+    DispatchQueue.main.async {
+      if #available(iOS 16.0, *) { self.tabs[args.id]?.view.findInteraction?.dismissFindNavigator() }
+      invoke.resolve()
+    }
+  }
+
+  // MARK: Vidéo flottante (image dans l'image de WebKit)
+
+  @objc public func pip(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(TabArgs.self)
+    DispatchQueue.main.async {
+      guard let view = self.tabs[args.id]?.view else { return invoke.resolve(["ok": false]) }
+      view.evaluateJavaScript(PIP_JS) { result, _ in
+        invoke.resolve(["ok": (result as? Bool) ?? false])
+      }
+    }
+  }
+
+  /// Image d'un appui long, ou fichier à télécharger depuis l'interface.
+  @objc public func download(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(TabArgs.self)
+    DispatchQueue.main.async {
+      guard let view = self.tabs[args.id]?.view, let raw = args.url, let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
+        return invoke.reject("adresse refusée")
+      }
+      view.startDownload(using: URLRequest(url: url)) { download in
+        download.delegate = self
+        self.pendingTab[ObjectIdentifier(download)] = args.id
+      }
       invoke.resolve()
     }
   }
