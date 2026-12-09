@@ -111,7 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   discordPresence: true,
   savePasswords: true,
   ambient: true,
-  cardLayout: true,
+  cardLayout: false,
   autoUpdate: false,
   compactAddress: true,
   cloudSync: true,
@@ -144,7 +144,9 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: 'explore:settings',
-      version: 1,
+      version: 2,
+      // 2 : la page en carte (marges et angles droits autour du site sur PC) n'est plus activée d'office.
+      migrate: (persisted, version) => (version < 2 ? { ...(persisted as object), cardLayout: false } : persisted) as SettingsStore,
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Settings>;
         // Les accents de la 2.0 (laiton, ardoise…) n'existent plus : retour au bleu Explore.
