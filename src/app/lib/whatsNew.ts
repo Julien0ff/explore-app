@@ -5,6 +5,21 @@
 export type Notes = { version: string; fr: string[]; en: string[] };
 
 export const WHATS_NEW: Record<string, Notes> = {
+  '2.4.0': {
+    version: '2.4.0',
+    fr: [
+      'Onglets des autres appareils : avec votre compte, retrouvez ce qui est ouvert sur votre PC ou votre téléphone (Réglages › Compte).',
+      'Onglets épinglés : clic droit › Épingler (menu de l’îlot sur mobile). Ils restent en tête, en icône.',
+      'Mobile : appui long sur un lien (nouvel onglet, arrière-plan, privé…), rechercher dans la page et vidéo flottante.',
+      'Android : raccourcis sur l’icône d’Explore (rechercher, nouvel onglet, onglet privé).',
+    ],
+    en: [
+      'Tabs from other devices: with your account, find what’s open on your PC or phone (Settings › Account).',
+      'Pinned tabs: right-click › Pin (island menu on mobile). They stay first, as icons.',
+      'Mobile: long-press a link (new tab, background, private…), find in page and floating video.',
+      'Android: shortcuts on Explore’s icon (search, new tab, private tab).',
+    ],
+  },
   '2.3.3': {
     version: '2.3.3',
     fr: [
