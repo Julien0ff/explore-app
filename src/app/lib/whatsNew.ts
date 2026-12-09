@@ -5,6 +5,21 @@
 export type Notes = { version: string; fr: string[]; en: string[] };
 
 export const WHATS_NEW: Record<string, Notes> = {
+  '2.3.3': {
+    version: '2.3.3',
+    fr: [
+      'Éclairage ambiant : il prend la couleur de la vidéo qui joue, ou celle du site (en-tête, couleur de marque).',
+      'Le surlignage de l’onglet actif suit le bon onglet dans la barre latérale.',
+      'Boutons de fenêtre façon macOS plus fidèles, et liste « Mettre en veille » aux couleurs d’Explore.',
+      'Mobile : cette carte « Quoi de neuf » s’affiche enfin après une mise à jour.',
+    ],
+    en: [
+      'Ambient lighting takes the colour of the playing video, or the site’s own colour (header, brand colour).',
+      'The active-tab highlight follows the right tab in the sidebar.',
+      'More faithful macOS-style window buttons, and the “Put to sleep” list matches Explore’s look.',
+      'Mobile: this “What’s new” card finally shows after an update.',
+    ],
+  },
   '2.3.2': {
     version: '2.3.2',
     fr: [
