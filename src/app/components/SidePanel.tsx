@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DownloadSimple, FolderOpen, Shield, ShieldSlash, Warning, X } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useLibrary } from '../store/library';
-import { useT } from '../store/settings';
+import { useSettings, useT } from '../store/settings';
+import { shieldOffFor, siteKey, toggleSite } from '../lib/shieldSites';
 import { useActiveTab, useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { useShield } from '../hooks/useShield';
@@ -91,6 +92,21 @@ function ShieldPanel() {
   const notify = useUi((s) => s.notify);
   const [domain, setDomain] = useState('');
   const host = isInternal(tab.url) ? '' : hostOf(tab.url);
+  const site = siteKey(tab.url);
+  const offHere = useSettings((s) => shieldOffFor(s.shieldOff, tab.url));
+  const [pageBlocked, setPageBlocked] = useState(0);
+  useEffect(() => {
+    if (!site) return;
+    const read = () => void native.shield.pageBlocked().then(setPageBlocked);
+    read();
+    const timer = setInterval(read, 1500);
+    return () => clearInterval(timer);
+  }, [site]);
+  const toggleHere = () => {
+    useSettings.getState().set({ shieldOff: toggleSite(useSettings.getState().shieldOff, tab.url) });
+    // La page se recharge pour que le changement s'applique à tout ce qu'elle charge.
+    if (tab.native) window.setTimeout(() => void native.tabs.action(tab.id, { type: 'reload' }), 150);
+  };
 
   const block = async (value: string) => {
     if (!value.trim()) return;
@@ -118,6 +134,20 @@ function ShieldPanel() {
         </div>
         <Switch checked={shield.enabled} onChange={(v) => void shield.setEnabled(v)} label={t('Activer le bouclier', 'Enable shield')} />
       </div>
+
+      {site && shield.enabled && (
+        <div className="flex items-start gap-3 rounded-ctl bg-raised px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-fg">{t(`Sur ${site}`, `On ${site}`)}</div>
+            <div className="text-muted">
+              {offHere
+                ? t('Bouclier coupé pour ce site.', 'Shield off for this site.')
+                : t(`${pageBlocked.toLocaleString('fr-FR')} bloquées depuis l’ouverture de la page.`, `${pageBlocked.toLocaleString('en-US')} blocked since the page opened.`)}
+            </div>
+          </div>
+          <Switch checked={!offHere} onChange={toggleHere} label={t('Bouclier sur ce site', 'Shield on this site')} />
+        </div>
+      )}
 
       <p className="text-muted">
         {t(

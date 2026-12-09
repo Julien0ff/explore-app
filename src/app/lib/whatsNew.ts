@@ -1,0 +1,34 @@
+/**
+ * « Quoi de neuf » : ce qu'on montre une fois, au premier lancement après une mise à jour.
+ * Les détails complets restent sur la page des nouveautés du site.
+ */
+export type Notes = { version: string; fr: string[]; en: string[] };
+
+export const WHATS_NEW: Record<string, Notes> = {
+  '2.3.2': {
+    version: '2.3.2',
+    fr: [
+      'Le site remplit de nouveau toute la fenêtre (la page en carte reste au choix dans Réglages › Apparence).',
+      'Bouclier par site : désactivez-le sur un site qui ne marche pas, et voyez les pubs bloquées sur la page.',
+      'Après une fermeture inattendue, Explore propose de rouvrir vos onglets (si leur réouverture automatique est coupée).',
+      'Les miniatures des onglets sont gardées d’un lancement à l’autre.',
+      'Android : les fichiers créés par les sites se téléchargent, et les messages s’affichent dans l’îlot.',
+    ],
+    en: [
+      'Sites fill the whole window again (the card layout is still available in Settings › Appearance).',
+      'Shield per site: turn it off on a site that breaks, and see the ads blocked on the page.',
+      'After an unexpected shutdown, Explore offers to reopen your tabs (if reopening them automatically is off).',
+      'Tab thumbnails are kept from one launch to the next.',
+      'Android: files created by sites download, and messages show in the island.',
+    ],
+  },
+};
+
+/** Notes à montrer : seulement après une mise à jour (pas à la première installation), une fois. */
+export function notesToShow(current: string, lastSeen: string | null): Notes | null {
+  if (!lastSeen || lastSeen === current) return null;
+  return WHATS_NEW[current] ?? null;
+}
+
+/** Ancre de la version sur la page des nouveautés : 2.3.2 → #v2-3-2. */
+export const notesUrl = (version: string) => `https://explore.thefoxy.me/nouveautes.html#v${version.replace(/\./g, '-')}`;

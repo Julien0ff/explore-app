@@ -2,4 +2,6 @@
 <!-- Mise à jour d'Explore téléchargée, confiée à l'installeur d'Android. -->
 <paths>
     <external-files-path name="updates" path="updates/" />
+    <!-- Fichiers créés par les pages, avant Android 10 (pas de Téléchargements public sans autorisation). -->
+    <external-files-path name="downloads" path="downloads/" />
 </paths>

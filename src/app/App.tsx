@@ -16,6 +16,8 @@ import { CommandPalette, ConfirmDialog, Toast } from './components/Overlays';
 import { AuthDialog } from './components/AuthDialog';
 import { CaptureDialog } from './components/CaptureDialog';
 import { Onboarding } from './components/Onboarding';
+import { WhatsNew } from './components/WhatsNew';
+import { useShieldSites } from './hooks/useShieldSites';
 import { WindowControls } from './components/WindowControls';
 import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { isInternal, NEW_TAB } from './lib/url';
@@ -94,6 +96,7 @@ export function App() {
   useTabSleep();
   useTabAudio();
   useThumbCapture();
+  useShieldSites();
   const { tabPosition, windowStyle, showBookmarksBar, ambient, cardLayout } = useSettings();
   // Éclairage ambiant : couleur de la page web affichée (pas des pages internes).
   const ambientColor = useTabs((s) => {
@@ -145,6 +148,7 @@ export function App() {
       <AuthDialog />
       <CaptureDialog />
       <Onboarding />
+      <WhatsNew />
       <Toast />
     </div>
   );

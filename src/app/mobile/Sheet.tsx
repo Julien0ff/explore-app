@@ -58,8 +58,10 @@ export function Sheet({ url, onGo, onTab, onClose }: { url: string; onGo: (input
   const items = useMemo<Item[]>(() => {
     if (!typing) return [];
     const match = (s: string) => s.toLowerCase().includes(query);
+    const privateNow = !!tabs.find((x) => x.id === activeId)?.isPrivate;
     const openTabs: Item[] = tabs
-      .filter((x) => x.id !== activeId && !isInternal(x.url) && (match(x.url) || match(x.title)))
+      // Un onglet privé ne se montre pas depuis un onglet normal (ni l'inverse).
+      .filter((x) => x.id !== activeId && !!x.isPrivate === privateNow && !isInternal(x.url) && (match(x.url) || match(x.title)))
       .slice(0, 3)
       .map((x) => ({ kind: 'tab', id: x.id, url: x.url, title: x.title }));
     const seen = new Set(openTabs.map((x) => (x.kind === 'tab' ? x.url : '')));

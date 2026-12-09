@@ -57,6 +57,11 @@ export const native = {
     setEnabled: (enabled: boolean) => call<void>('shield_set_enabled', { enabled }),
     block: (domain: string) => call<void>('shield_block_domain', { domain }),
     unblock: (domain: string) => call<void>('shield_unblock_domain', { domain }),
+    /** Sites où le bouclier est coupé. */
+    setExceptions: (sites: string[]) => call<void>('shield_set_exceptions', { sites }),
+    /** Page affichée (hôte, null pour une page interne) : l'exception et le compteur de page la suivent. */
+    setPage: (host: string | null) => call<void>('shield_set_page', { host }),
+    pageBlocked: () => call<number>('shield_page_blocked', undefined, 0),
     /** Mobile : état et liste complète, pour le bloqueur du plugin. */
     domains: () => call<{ enabled: boolean; domains: string[] }>('shield_domains', undefined, { enabled: false, domains: [] }),
   },
@@ -104,7 +109,7 @@ export const native = {
   },
   async openPath(path: string) {
     if (!isTauri) return;
-    if (path.startsWith('download:')) return tabsMobile.openDownload(path);
+    if (path.startsWith('download:') || path.startsWith('content:')) return tabsMobile.openDownload(path);
     const { openPath } = await import('@tauri-apps/plugin-opener');
     await openPath(path);
   },

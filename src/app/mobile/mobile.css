@@ -29,6 +29,27 @@ html.mobile #root {
   transition: clip-path 220ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 220ms ease;
   clip-path: inset(0 0 0 0 round 14px);
 }
+/* Notification dans l'îlot (sur un site) : elle recouvre l'adresse le temps du message. */
+.m-island-toast {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 16px;
+  border-radius: inherit;
+  background: var(--color-raised);
+  font-size: 14px;
+  animation: m-toast-in 200ms ease both;
+}
+@keyframes m-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 /* Rétractation vers la pastille (centrée verticalement, au bord droit), avant que la vue ne soit réduite. */
 .m-island.is-shrinking {
   clip-path: inset(8px 0 8px calc(100% - var(--pill-w, 140px)) round 999px);

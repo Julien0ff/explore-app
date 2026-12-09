@@ -11,6 +11,7 @@ import { comboFromEvent } from '../lib/keys';
 import { finishSignIn, useAccountSync } from './useAccount';
 import { isInternal } from '../lib/url';
 import { isMobile } from '../lib/platform';
+import { RUNNING_KEY, tabsToOffer } from '../lib/session';
 
 /** Relie les évènements du backend Rust, le clavier et le compte aux stores. */
 export function useNativeEvents() {
@@ -159,6 +160,25 @@ export function useNativeEvents() {
     };
   }, [t]);
 
+  // Fermeture inattendue au lancement précédent (plantage, coupure) : on propose de rouvrir les onglets,
+  // si leur réouverture automatique est coupée (sinon ils sont déjà là).
+  useEffect(() => {
+    if (!isTauri || isMobile || import.meta.env.DEV) return;
+    const urls = tabsToOffer(localStorage.getItem(RUNNING_KEY), useSettings.getState().restoreTabs, localStorage.getItem('explore:tabs'));
+    localStorage.setItem(RUNNING_KEY, '1');
+    if (urls.length === 0) return;
+    const timer = setTimeout(
+      () =>
+        useUi.getState().notify(
+          t('Explore s’est fermé de façon inattendue.', 'Explore closed unexpectedly.'),
+          { label: t(`Rouvrir ${urls.length} onglet${urls.length > 1 ? 's' : ''}`, `Reopen ${urls.length} tab${urls.length > 1 ? 's' : ''}`), run: () => urls.forEach((url, i) => useTabs.getState().open(url, { focus: i === 0 })) }
+        ),
+      1500
+    );
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Mise à jour téléchargée qui attend la fermeture (Windows) : installée quand on ferme Explore.
   useEffect(() => {
     if (!isTauri || isMobile) return;
@@ -168,6 +188,8 @@ export function useNativeEvents() {
       const win = getCurrentWindow();
       void win
         .onCloseRequested(async (event) => {
+          // Fermeture normale : pas de « fermeture inattendue » au prochain lancement.
+          localStorage.removeItem(RUNNING_KEY);
           if (closing || useUpdate.getState().phase !== 'downloaded') return;
           closing = true;
           event.preventDefault();

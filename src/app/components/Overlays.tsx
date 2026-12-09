@@ -1,3 +1,4 @@
+import { useToast } from '../hooks/useToast';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowElbowDownLeft, BookmarkSimple, Cards, Clock, Globe, Lightning, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useLibrary } from '../store/library';
@@ -65,15 +66,8 @@ function ConfirmBody({ confirm }: { confirm: NonNullable<ReturnType<typeof useUi
 }
 
 export function Toast() {
-  const toast = useUi((s) => s.toast);
-  const [hidden, setHidden] = useState<number | null>(null);
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setHidden(toast.key), toast.action ? 12000 : 2200);
-    return () => clearTimeout(timer);
-  }, [toast]);
-  if (!toast || hidden === toast.key) return null;
-  const close = () => setHidden(toast.key);
+  const { toast, close } = useToast();
+  if (!toast) return null;
   return (
     <div key={toast.key} role="status" className="float toast-in fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 px-4 py-2">
       <span>{toast.text}</span>
@@ -142,8 +136,10 @@ function PaletteBody() {
           : { id: 'search', group: 'go', icon: <MagnifyingGlass size={14} />, label: t(`Rechercher « ${query.trim()} »`, `Search for “${query.trim()}”`), detail: SEARCH_ENGINES[engine].name, run: () => tabs.go(tabs.open(), query) },
       );
     }
+    // Un onglet privé ne se montre pas depuis un onglet normal (ni l'inverse).
+    const privateNow = tabs.tabs.find((x) => x.id === tabs.activeId)?.isPrivate ?? false;
     for (const tab of tabs.tabs)
-      if (match(title(tab), tab.url))
+      if ((tab.isPrivate ?? false) === privateNow && match(title(tab), tab.url))
         out.push({
           id: `tab-${tab.id}`,
           group: 'tabs',

@@ -77,6 +77,10 @@ export type Settings = {
   ambient: boolean;
   /** Page web présentée en carte, détachée du cadre de la fenêtre. */
   cardLayout: boolean;
+  /** Sites où le bouclier est coupé (hôtes sans « www. ») : ceux qui cassent avec le bloqueur. */
+  shieldOff: string[];
+  /** Dernière version lancée : la carte « Quoi de neuf » s'affiche une fois après une mise à jour. */
+  seenVersion: string | null;
   /** Mises à jour installées sans rien demander (bureau) ou téléchargées d'elles-mêmes (Android). */
   autoUpdate: boolean;
   /** Barre d'adresse : le domaine seul, centré ; l'adresse complète au survol et au clic. */
@@ -113,6 +117,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ambient: true,
   cardLayout: false,
   autoUpdate: false,
+  seenVersion: null,
+  shieldOff: [],
   compactAddress: true,
   cloudSync: true,
   restoreTabs: true,

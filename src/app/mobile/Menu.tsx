@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowClockwise,
   ArrowRight,
@@ -10,13 +11,15 @@ import {
   Plus,
   ShareNetwork,
   ShieldCheck,
+  ShieldSlash,
   Star,
 } from '@phosphor-icons/react';
 import { native } from '../native';
 import { useShield } from '../hooks/useShield';
 import { tabsMobile } from './bridge';
 import { useLibrary } from '../store/library';
-import { useT } from '../store/settings';
+import { useSettings, useT } from '../store/settings';
+import { shieldOffFor, toggleSite } from '../lib/shieldSites';
 import { useTabs, type Tab } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { isInternal, NEW_TAB } from '../lib/url';
@@ -34,6 +37,12 @@ export function Menu({ tab, onClose, onPage }: Props) {
   const web = !isInternal(tab.url);
   const bookmarked = useLibrary((s) => (web ? s.isBookmarked(tab.url) : undefined));
   const shield = useShield();
+  const offHere = useSettings((s) => web && shieldOffFor(s.shieldOff, tab.url));
+  // Pubs bloquées sur cette page (null sur iPhone : WebKit ne les compte pas).
+  const [pageBlocked, setPageBlocked] = useState<number | null>(null);
+  useEffect(() => {
+    if (web && tab.native) void tabsMobile.pageBlocked(tab.id).then(setPageBlocked, () => undefined);
+  }, [web, tab.id, tab.native]);
   const run = (fn: () => void) => () => {
     fn();
     onClose();
@@ -106,6 +115,23 @@ export function Menu({ tab, onClose, onPage }: Props) {
       label: t('Téléchargements', 'Downloads'),
       onSelect: run(() => onPage('explore://downloads')),
     },
+    ...(web && shield.enabled
+      ? [
+          {
+            icon: offHere ? <ShieldSlash size={20} /> : <ShieldCheck size={20} />,
+            label: offHere
+              ? t('Bouclier coupé sur ce site', 'Shield off on this site')
+              : pageBlocked
+                ? t(`Couper le bouclier ici (${pageBlocked} bloquées)`, `Turn shield off here (${pageBlocked} blocked)`)
+                : t('Couper le bouclier sur ce site', 'Turn shield off on this site'),
+            onSelect: run(() => {
+              useSettings.getState().set({ shieldOff: toggleSite(useSettings.getState().shieldOff, tab.url) });
+              // La page se recharge pour que le changement s'applique à tout ce qu'elle charge.
+              window.setTimeout(() => void native.tabs.action(tab.id, { type: 'reload' }), 150);
+            }),
+          },
+        ]
+      : []),
     {
       icon: <ShieldCheck size={20} weight={shield.enabled ? 'fill' : 'regular'} />,
       label: !shield.enabled

@@ -36,7 +36,7 @@ export type TabEvents = {
   blocked: { count: number };
   /** Lien reçu d'une autre app (lien web, partage, retour de connexion) pendant que l'app tourne. */
   link: { url: string };
-  /** Téléchargement commencé, fini ou raté ; `path` : download:<id> (gestionnaire d'Android). */
+  /** Téléchargement commencé, fini ou raté ; `path` : download:<id> (gestionnaire d'Android) ou content:<uri> (fichier créé par la page). */
   download: { tab: string; url: string; filename: string; state: 'progressing' | 'completed' | 'failed'; path: string | null; size: number | null };
   /** Mise à jour d'Explore (Android) : téléchargement, autorisation d'installer demandée, installeur ouvert. */
   update: { state: 'downloading' | 'permission' | 'installing' | 'failed' };
@@ -87,6 +87,9 @@ export const tabsMobile = {
   /** L'interface est affichée : l'écran de lancement d'Android peut s'effacer. */
   ready: () => call<void>(plugin('ready'), {}),
   /** Domaines du bouclier (mêmes que sur PC) : le plugin bloque les requêtes des pages vers eux. */
+  shieldExceptions: (sites: string[]) => call<void>(plugin('shield_exceptions'), { sites }),
+  /** Pubs bloquées sur la page de cet onglet ; null si le système ne les compte pas (iPhone). */
+  pageBlocked: (id: string) => call<{ blocked: number | null }>(plugin('page_blocked'), { id }).then((r) => r?.blocked ?? null),
   blocklist: (enabled: boolean, domains: string[]) => call<{ blocked: number } | undefined>(plugin('blocklist'), { enabled, domains }).then((r) => r?.blocked ?? 0),
   /** Liens reçus au lancement ; les suivants arrivent par l'évènement link. */
   takeLinks: () => call<{ links: string[] } | undefined>(plugin('take_links'), {}).then((r) => r?.links ?? []),

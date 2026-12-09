@@ -37,16 +37,25 @@ enum BackRoute {
 enum ShieldRules {
   static let types = ["image", "style-sheet", "script", "font", "raw", "svg-document", "media", "popup"]
 
-  static func json(domains: [String]) -> String {
-    let rules: [[String: Any]] = domains.compactMap { raw in
-      let domain = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-      // Seuls lettres, chiffres, tirets et points : rien qui casse l'expression.
-      guard !domain.isEmpty, domain.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." }) else { return nil }
-      let escaped = domain.replacingOccurrences(of: ".", with: "\\.")
+  /// Domaine sûr à mettre dans une expression (lettres, chiffres, tirets et points), échappé.
+  static func pattern(_ raw: String) -> String? {
+    let domain = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+    guard !domain.isEmpty, domain.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." }) else { return nil }
+    return "^[^:]+://+([^:/]+\\.)?\(domain.replacingOccurrences(of: ".", with: "\\."))[:/]"
+  }
+
+  /// `exceptions` : sites où le bouclier est coupé (la page affichée, pas les requêtes).
+  static func json(domains: [String], exceptions: [String] = []) -> String {
+    var rules: [[String: Any]] = domains.compactMap { raw in
+      guard let filter = pattern(raw) else { return nil }
       return [
-        "trigger": ["url-filter": "^[^:]+://+([^:/]+\\.)?\(escaped)[:/]", "resource-type": types],
+        "trigger": ["url-filter": filter, "resource-type": types],
         "action": ["type": "block"],
       ]
+    }
+    let pages = exceptions.compactMap(pattern)
+    if !pages.isEmpty {
+      rules.append(["trigger": ["url-filter": ".*", "if-top-url": pages], "action": ["type": "ignore-previous-rules"]])
     }
     let data = (try? JSONSerialization.data(withJSONObject: rules)) ?? Data("[]".utf8)
     return String(data: data, encoding: .utf8) ?? "[]"

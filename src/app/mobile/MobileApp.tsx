@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSpaceTabs, useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
+import { WhatsNew } from '../components/WhatsNew';
+import { useShieldSites } from '../hooks/useShieldSites';
 import { isInternal, NEW_TAB, splitForDisplay } from '../lib/url';
 import { InternalPage } from '../components/InternalPage';
 import { ConfirmDialog, Toast } from '../components/Overlays';
@@ -26,6 +28,7 @@ type Panel = 'sheet' | 'grid' | 'menu';
 export function MobileApp() {
   useMobileTabs();
   useMobileServices();
+  useShieldSites();
   useMobileUpdates();
   useAccountSync();
   const active = useTabs((s) => s.tabs.find((t) => t.id === s.activeId)!);
@@ -122,7 +125,16 @@ export function MobileApp() {
     };
   }, [bar, runBack]);
 
-  const go = (input: string) => {
+  // Une notification sur un site s'affiche dans l'îlot : la pastille se redéploie pour la montrer.
+  useEffect(
+    () =>
+      useUi.subscribe((state, prev) => {
+        if (state.toast && state.toast !== prev.toast) bar.dispatch({ type: 'tapPill' });
+      }),
+    [bar]
+  );
+
+    const go = (input: string) => {
     useTabs.getState().go(active.id, input);
     closePanel();
   };
@@ -177,6 +189,7 @@ export function MobileApp() {
       {view.page && <ConfirmDialog />}
       {view.page && <AuthDialog />}
       {view.page && <Toast />}
+      {view.page && <WhatsNew />}
     </>
   );
 }

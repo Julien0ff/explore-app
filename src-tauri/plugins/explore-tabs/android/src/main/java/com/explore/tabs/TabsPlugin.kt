@@ -110,6 +110,10 @@ class BlocklistArgs {
 }
 
 @InvokeArg
+class SitesArgs {
+  var sites: Array<String> = arrayOf()
+}
+
 class PathArgs {
   /** download:<id> : un fichier du gestionnaire de téléchargements d'Android. */
   lateinit var path: String
@@ -164,6 +168,10 @@ private const val RESIZE_QUIET_MS = 400L
 /** Le compteur de pubs bloquées est envoyé à l'interface au plus une fois par seconde. */
 private const val BLOCKED_TICK_MS = 1000L
 private const val DOWNLOAD_PREFIX = "download:"
+/** Fichier enregistré par Explore (créé par la page) : content:<uri>. */
+private const val CONTENT_PREFIX = "content:"
+/** Fichiers créés par la page : au-delà, ils passeraient mal entre la page et Explore. */
+private const val MAX_PAGE_FILE = 50 * 1024 * 1024
 private const val RELEASES = "https://github.com/Julien0ff/explore-app/releases/download/"
 private const val APK_MIME = "application/vnd.android.package-archive"
 private const val ROLE_REQUEST = 4242
@@ -171,9 +179,21 @@ private const val ROLE_REQUEST = 4242
 private const val HANDLED = "com.explore.tabs.handled"
 
 /** Un onglet : sa WebView, dans un cadre « tirer pour recharger ». */
-private class Site(val id: String, val view: WebView, val frame: SwipeRefreshLayout, val incognito: Boolean) {
+private class Site(
+  val id: String,
+  val view: WebView,
+  val frame: SwipeRefreshLayout,
+  val incognito: Boolean,
+  /** Hôte de la page affichée et pubs bloquées dessus (lus depuis les fils de la WebView). */
+  val pageHost: java.util.concurrent.atomic.AtomicReference<String?>,
+  val pageBlocked: java.util.concurrent.atomic.AtomicLong,
+) {
   /** La page a une barre fixée en bas (navigation de YouTube, Instagram…) : l'îlot ne doit pas la couvrir. */
   var bottomBar = false
+  /** Téléchargements blob: en cours : jeton → adresse. */
+  val blobTokens = HashMap<String, String>()
+  /** Nom de fichier proposé par le dernier lien de téléchargement touché (attribut download). */
+  var downloadName: String? = null
 }
 
 /**
@@ -196,7 +216,10 @@ private const val INNER_SCROLL_JS = """(function(){if(window.__exploreScroll||wi
 var last=new WeakMap();document.addEventListener('scroll',function(e){var t=e.target;
 if(!t||t===document||t===document.documentElement||t===document.body||!t.getBoundingClientRect)return;
 if(t.clientHeight<innerHeight*0.5)return;var y=t.scrollTop,p=last.has(t)?last.get(t):y;last.set(t,y);
-ExploreScroll.scroll(y,y-p);},{capture:true,passive:true});})()"""
+ExploreScroll.scroll(y,y-p);},{capture:true,passive:true});
+var names=window.__exploreDownloadNames={};function note(a){if(a&&a.hasAttribute&&a.hasAttribute('download')){names[a.href]=a.download;
+ExploreDownload.named(a.download||'');}}document.addEventListener('click',function(e){note(e.target&&e.target.closest&&e.target.closest('a'));},true);
+var click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){note(this);return click.apply(this,arguments);};})()"""
 
 /**
  * Explore mobile : chaque onglet est une WebView du système, dans un calque placé sous la vue
@@ -500,6 +523,21 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve(JSObject().put("blocked", blocker.blocked))
   }
 
+  /** Sites où le bouclier est coupé (réglage de l'interface). */
+  @Command
+  fun shieldExceptions(invoke: Invoke) {
+    val args = invoke.parseArgs(SitesArgs::class.java)
+    blocker.exceptions(args.sites.asList())
+    invoke.resolve()
+  }
+
+  /** Pubs bloquées sur la page affichée par cet onglet. */
+  @Command
+  fun pageBlocked(invoke: Invoke) {
+    val args = invoke.parseArgs(TabArgs::class.java)
+    activity.runOnUiThread { invoke.resolve(JSObject().put("blocked", tabs[args.id]?.pageBlocked?.get() ?: 0L)) }
+  }
+
   private fun tickBlocked() {
     root.postDelayed({
       val now = blocker.blocked
@@ -525,8 +563,26 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
   private fun download(site: Site, url: String, userAgent: String?, disposition: String?, mime: String?, length: Long) {
     val name = URLUtil.guessFileName(url, disposition, mime)
+    if (url.startsWith("data:", ignoreCase = true)) {
+      val file = DataUrl.decode(url)
+      if (file == null) failDownload(site.id, url, name) else savePageFile(site.id, url, DataUrl.safeName(site.downloadName, file.mime), file)
+      return
+    }
+    if (url.startsWith("blob:")) {
+      // Le fichier n'existe que dans la page : elle le relit et le confie à Explore, avec un jeton
+      // à usage unique (un site ne peut pas écrire de fichier sans téléchargement en cours).
+      val token = java.util.UUID.randomUUID().toString()
+      site.blobTokens[token] = url
+      val js = "(function(u,t,n){fetch(u).then(function(r){return r.blob()}).then(function(b){" +
+        "if(b.size>$MAX_PAGE_FILE){ExploreDownload.fail(t);return}var f=new FileReader();" +
+        "f.onload=function(){ExploreDownload.save(t,f.result,n||'')};f.onerror=function(){ExploreDownload.fail(t)};f.readAsDataURL(b)})" +
+        ".catch(function(){ExploreDownload.fail(t)})})(" + JSONObject.quote(url) + "," + JSONObject.quote(token) + "," +
+        "(window.__exploreDownloadNames||{})[" + JSONObject.quote(url) + "])"
+      site.view.evaluateJavascript(js, null)
+      return
+    }
     if (!url.startsWith("https://") && !url.startsWith("http://")) {
-      toast(if (fr) "Ce type de téléchargement n’est pas encore pris en charge" else "This kind of download isn't supported yet")
+      toast(if (fr) "Ce type de téléchargement n’est pas pris en charge" else "This kind of download isn't supported")
       return
     }
     val cookies = if (site.incognito && privateProfiles) {
@@ -555,6 +611,41 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
     downloadEvent(site.id, url, name, "progressing", id, length)
   }
 
+  private fun failDownload(tab: String, url: String, name: String) {
+    toast(if (fr) "Téléchargement impossible : $name" else "Download failed: $name")
+    downloadEvent(tab, url, name, "failed", null, -1)
+  }
+
+  /** Fichier créé par la page, enregistré dans Téléchargements (ou le dossier de l'app avant Android 10). */
+  private fun savePageFile(tab: String, url: String, name: String, file: PageFile) {
+    val uri = runCatching {
+      if (Build.VERSION.SDK_INT >= 29) {
+        val values = android.content.ContentValues().apply {
+          put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+          put(android.provider.MediaStore.MediaColumns.MIME_TYPE, file.mime)
+          put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val resolver = activity.contentResolver
+        val target = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
+        resolver.openOutputStream(target)!!.use { it.write(file.bytes) }
+        target
+      } else {
+        val dir = File(activity.getExternalFilesDir(null), "downloads").apply { mkdirs() }
+        var out = File(dir, name)
+        var n = 1
+        while (out.exists()) out = File(dir, "${name.substringBeforeLast('.')} (${n++})" + (if ('.' in name) ".${name.substringAfterLast('.')}" else ""))
+        out.writeBytes(file.bytes)
+        FileProvider.getUriForFile(activity, "${activity.packageName}.explore.update", out)
+      }
+    }.getOrElse { return failDownload(tab, url, name) }
+    toast(if (fr) "Téléchargé : $name" else "Downloaded: $name")
+    trigger(
+      "download",
+      JSObject().put("tab", tab).put("url", if (url.length > 300) url.take(300) else url).put("filename", name).put("state", "completed")
+        .put("path", "$CONTENT_PREFIX$uri").put("size", file.bytes.size.toLong()),
+    )
+  }
+
   private fun finishDownload(id: Long) {
     val (tab, url, name) = downloads.remove(id) ?: return
     var ok = false
@@ -575,11 +666,16 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   fun openDownload(invoke: Invoke) {
     val args = invoke.parseArgs(PathArgs::class.java)
     activity.runOnUiThread {
-      val id = args.path.removePrefix(DOWNLOAD_PREFIX).toLongOrNull()
-      val uri = id?.let { runCatching { downloadManager.getUriForDownloadedFile(it) }.getOrNull() }
-      if (id == null || uri == null) return@runOnUiThread invoke.reject("introuvable")
-      val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, downloadManager.getMimeTypeForDownloadedFile(id))
+      val intent = if (args.path.startsWith(CONTENT_PREFIX)) {
+        val uri = Uri.parse(args.path.removePrefix(CONTENT_PREFIX))
+        Intent(Intent.ACTION_VIEW).setDataAndType(uri, activity.contentResolver.getType(uri))
+      } else {
+        val id = args.path.removePrefix(DOWNLOAD_PREFIX).toLongOrNull()
+        val uri = id?.let { runCatching { downloadManager.getUriForDownloadedFile(it) }.getOrNull() }
+        if (id == null || uri == null) return@runOnUiThread invoke.reject("introuvable")
+        Intent(Intent.ACTION_VIEW).setDataAndType(uri, downloadManager.getMimeTypeForDownloadedFile(id))
+      }
+      intent
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       try {
         activity.startActivity(intent)
@@ -1052,6 +1148,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
   @SuppressLint("SetJavaScriptEnabled")
   private fun createSite(id: String, incognito: Boolean): Site {
     val view = WebView(activity)
+    val pageHost = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    val pageBlocked = java.util.concurrent.atomic.AtomicLong()
     // Profil séparé pour la navigation privée ; s'il est indisponible, au moins pas de cache sur le disque.
     val profiled = incognito && privateProfiles && runCatching {
       ProfileStore.getInstance().getOrCreateProfile(PRIVATE_PROFILE)
@@ -1094,7 +1192,8 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       // Bloqueur : les requêtes vers les domaines de pub et de pistage reçoivent une réponse vide.
       // Jamais la page elle-même (lien suivi ou adresse tapée).
       override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? =
-        if (!request.isForMainFrame && blocker.shouldBlock(request.url.host)) {
+        if (!request.isForMainFrame && blocker.shouldBlock(request.url.host, pageHost.get())) {
+          pageBlocked.incrementAndGet()
           WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
         } else {
           null
@@ -1102,6 +1201,9 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
 
       override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
         innerY[0] = 0.0
+        val host = Uri.parse(url).host
+        if (host != pageHost.get()) pageBlocked.set(0)
+        pageHost.set(host)
         trigger("loading", JSObject().put("id", id).put("url", url))
       }
 
@@ -1113,6 +1215,7 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
       }
 
       override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) {
+        pageHost.set(Uri.parse(url).host)
         trigger("url", JSObject().put("id", id).put("url", url))
         checkBottomBar(id, 600L)
       }
@@ -1183,10 +1286,33 @@ class TabsPlugin(private val activity: Activity) : Plugin(activity) {
         }
       }
     }, "ExploreScroll")
+    // Fichier blob: relu par la page à la demande d'Explore (jeton du téléchargement en cours).
+    view.addJavascriptInterface(object {
+      @JavascriptInterface
+      fun save(token: String, dataUrl: String, name: String) {
+        root.post {
+          val site = tabs[id] ?: return@post
+          val url = site.blobTokens.remove(token) ?: return@post
+          val file = DataUrl.decode(dataUrl)
+          val fileName = DataUrl.safeName(name.ifBlank { site.downloadName }, file?.mime)
+          if (file == null) failDownload(id, url, fileName) else savePageFile(id, url, fileName, file)
+        }
+      }
+
+      @JavascriptInterface
+      fun named(name: String) {
+        root.post { tabs[id]?.downloadName = name.take(200).ifBlank { null } }
+      }
+
+      @JavascriptInterface
+      fun fail(token: String) {
+        root.post { tabs[id]?.blobTokens?.remove(token)?.let { failDownload(id, it, DataUrl.safeName(null, null)) } }
+      }
+    }, "ExploreDownload")
 
     frame.visibility = if (id == active) View.VISIBLE else View.GONE
     sites.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    val site = Site(id, view, frame, incognito)
+    val site = Site(id, view, frame, incognito, pageHost, pageBlocked)
     view.setDownloadListener { url, userAgent, disposition, mime, length -> download(site, url, userAgent, disposition, mime, length) }
     return site
   }

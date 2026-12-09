@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-page-blocked"
+description = "Enables the page_blocked command without any pre-configured scope."
+commands.allow = ["page_blocked"]
+
+[[permission]]
+identifier = "deny-page-blocked"
+description = "Denies the page_blocked command without any pre-configured scope."
+commands.deny = ["page_blocked"]

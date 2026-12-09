@@ -10,13 +10,15 @@ const EVERY_MS = 8000;
 /** Garde une miniature à jour de l'onglet affiché, pour l'aperçu au survol des onglets. */
 export function useThumbCapture() {
   useEffect(() => {
+    // Onglets rouverts au lancement : leurs miniatures de la dernière fois.
+    for (const t of useTabs.getState().tabs) if (!t.isPrivate && !isInternal(t.url)) void useThumbs.getState().restore(t.id, t.url);
     const shoot = () => {
       const { tabs, activeId } = useTabs.getState();
       const ui = useUi.getState();
       const tab = tabs.find((t) => t.id === activeId);
       const covered = ui.covers.size > 0 || ui.dialog !== null || ui.palette || ui.confirm !== null;
       if (!tab?.native || tab.loading || isInternal(tab.url) || covered || document.visibilityState !== 'visible') return;
-      capture.take(tab.id, false).then((png) => useThumbs.getState().save(tab.id, png), () => undefined);
+      capture.take(tab.id, false).then((png) => useThumbs.getState().save(tab.id, png, tab.isPrivate ? undefined : tab.url), () => undefined);
     };
     const timer = window.setInterval(shoot, EVERY_MS);
     // Juste avant de quitter un onglet, sa dernière image ; et le ménage des onglets fermés.

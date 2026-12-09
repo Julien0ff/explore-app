@@ -26,6 +26,8 @@ Onglets mobiles : pages des sites, place de l'interface, barres système, bloque
 - `allow-open-download`
 - `allow-share`
 - `allow-install-update`
+- `allow-shield-exceptions`
+- `allow-page-blocked`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -457,6 +459,32 @@ Denies the open_outside command without any pre-configured scope.
 <tr>
 <td>
 
+`explore-tabs:allow-page-blocked`
+
+</td>
+<td>
+
+Enables the page_blocked command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-page-blocked`
+
+</td>
+<td>
+
+Denies the page_blocked command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `explore-tabs:allow-ready`
 
 </td>
@@ -580,6 +608,32 @@ Enables the share command without any pre-configured scope.
 <td>
 
 Denies the share command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:allow-shield-exceptions`
+
+</td>
+<td>
+
+Enables the shield_exceptions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`explore-tabs:deny-shield-exceptions`
+
+</td>
+<td>
+
+Denies the shield_exceptions command without any pre-configured scope.
 
 </td>
 </tr>

@@ -22,6 +22,8 @@ const COMMANDS: &[&str] = &[
     "open_download",
     "share",
     "install_update",
+    "shield_exceptions",
+    "page_blocked",
     "register_listener",
     "remove_listener",
 ];

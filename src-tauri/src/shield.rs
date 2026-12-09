@@ -79,6 +79,13 @@ pub struct Shield {
     list: RwLock<HashSet<String>>,
     user: RwLock<HashSet<String>>,
     blocked: AtomicU64,
+    /// Sites où l'utilisateur a coupé le bouclier (hôtes, sans « www. »).
+    exceptions: RwLock<HashSet<String>>,
+    /// Hôte de la page affichée : le proxy ne sait pas quel onglet demande quoi, l'exception
+    /// s'applique donc tant que le site exclu est à l'écran.
+    page: RwLock<Option<String>>,
+    /// Requêtes bloquées depuis l'ouverture de la page affichée.
+    page_blocked: AtomicU64,
     upstream: RwLock<Option<String>>,
     /// Le serveur VPN n'a pas répondu : il est coupé et l'interface doit le dire.
     vpn_failed: AtomicBool,
@@ -105,6 +112,9 @@ impl Shield {
             list: RwLock::new(list),
             user: RwLock::new(persisted.user_domains.into_iter().collect()),
             blocked: AtomicU64::new(0),
+            exceptions: RwLock::new(HashSet::new()),
+            page: RwLock::new(None),
+            page_blocked: AtomicU64::new(0),
             upstream: RwLock::new(None),
             vpn_failed: AtomicBool::new(false),
             config_path,
@@ -114,7 +124,7 @@ impl Shield {
 
     /// Vrai si l'hôte (ou un de ses domaines parents) est bloqué.
     pub fn should_block(&self, host: &str) -> bool {
-        if !self.enabled.load(Ordering::Relaxed) {
+        if !self.enabled.load(Ordering::Relaxed) || self.page_excepted() {
             return false;
         }
         let host = host.trim_end_matches('.').to_ascii_lowercase();
@@ -124,6 +134,7 @@ impl Shield {
         loop {
             if list.contains(candidate) || user.contains(candidate) {
                 self.blocked.fetch_add(1, Ordering::Relaxed);
+                self.page_blocked.fetch_add(1, Ordering::Relaxed);
                 return true;
             }
             match candidate.find('.') {
@@ -131,6 +142,25 @@ impl Shield {
                 None => return false,
             }
         }
+    }
+
+    fn page_excepted(&self) -> bool {
+        let Some(page) = self.page.read().clone() else { return false };
+        self.exceptions.read().iter().any(|site| page == *site || page.ends_with(&format!(".{site}")))
+    }
+
+    pub fn set_exceptions(&self, sites: Vec<String>) {
+        *self.exceptions.write() = sites.into_iter().map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).collect();
+    }
+
+    /// Nouvelle page affichée (ou rien : page interne) : son compteur repart de zéro.
+    pub fn set_page(&self, host: Option<String>) {
+        *self.page.write() = host.map(|h| h.trim_start_matches("www.").to_ascii_lowercase());
+        self.page_blocked.store(0, Ordering::Relaxed);
+    }
+
+    pub fn page_blocked(&self) -> u64 {
+        self.page_blocked.load(Ordering::Relaxed)
     }
 
     /// Proxy amont à utiliser pour cet hôte, si le VPN est actif.
@@ -269,6 +299,23 @@ pub fn shield_domains(shield: ShieldState) -> ShieldDomains {
     ShieldDomains { enabled: shield.enabled.load(Ordering::Relaxed), domains: shield.domains() }
 }
 
+/// Sites où le bouclier est coupé (réglage de l'interface, envoyé au lancement et à chaque changement).
+#[tauri::command]
+pub fn shield_set_exceptions(shield: ShieldState, sites: Vec<String>) {
+    shield.set_exceptions(sites);
+}
+
+/// Page affichée (hôte, ou rien pour une page interne) : son compteur repart de zéro.
+#[tauri::command]
+pub fn shield_set_page(shield: ShieldState, host: Option<String>) {
+    shield.set_page(host);
+}
+
+#[tauri::command]
+pub fn shield_page_blocked(shield: ShieldState) -> u64 {
+    shield.page_blocked()
+}
+
 #[tauri::command]
 pub fn shield_set_enabled(shield: ShieldState, enabled: bool) {
     shield.enabled.store(enabled, Ordering::Relaxed);
@@ -355,6 +402,19 @@ mod tests {
         let s = shield();
         s.enabled.store(false, Ordering::Relaxed);
         assert!(!s.should_block("doubleclick.net"));
+    }
+
+    #[test]
+    fn site_exception_applies_while_its_page_is_shown() {
+        let s = shield();
+        s.set_exceptions(vec!["lemonde.fr".into()]);
+        s.set_page(Some("abonnes.lemonde.fr".into()));
+        assert!(!s.should_block("doubleclick.net"));
+        s.set_page(Some("faux-lemonde.fr".into()));
+        assert!(s.should_block("doubleclick.net"));
+        assert_eq!(s.page_blocked(), 1);
+        s.set_page(Some("example.com".into()));
+        assert_eq!(s.page_blocked(), 0);
     }
 
     #[test]

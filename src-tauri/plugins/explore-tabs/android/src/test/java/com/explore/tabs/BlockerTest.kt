@@ -30,3 +30,15 @@ class BlockerTest {
 
   @Test fun emptyBeforeFirstList() = assertFalse(Blocker().shouldBlock("doubleclick.net"))
 }
+
+class BlockerExceptionTest {
+  private val blocker = Blocker().apply {
+    update(true, listOf("doubleclick.net"))
+    exceptions(listOf("lemonde.fr"))
+  }
+
+  @Test fun pageOfAnExceptedSiteIsNotFiltered() = assertFalse(blocker.shouldBlock("doubleclick.net", "abonnes.lemonde.fr"))
+  @Test fun wwwIsIgnored() = assertFalse(blocker.shouldBlock("doubleclick.net", "www.lemonde.fr"))
+  @Test fun lookalikeSiteStillFiltered() = assertTrue(blocker.shouldBlock("doubleclick.net", "faux-lemonde.fr"))
+  @Test fun unknownPageStillFiltered() = assertTrue(blocker.shouldBlock("doubleclick.net", null))
+}

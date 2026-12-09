@@ -12,6 +12,10 @@ struct OpenArgs: Decodable {
   let incognito: Bool?
 }
 
+struct SitesArgs: Decodable {
+  let sites: [String]?
+}
+
 struct TabArgs: Decodable {
   let id: String
   let url: String?
@@ -148,6 +152,9 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
   private var privateStore: WKWebsiteDataStore?
   private var rules: WKContentRuleList?
   private var rulesKey = ""
+  private var shieldOn = true
+  private var shieldDomains: [String] = []
+  private var shieldExceptionSites: [String] = []
   private var downloads: [ObjectIdentifier: (tab: String, url: String, name: String, file: URL)] = [:]
   private var preview: UIDocumentInteractionController?
   private var installed = false
@@ -651,14 +658,39 @@ class TabsPlugin: Plugin, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate
     let args = try invoke.parseArgs(BlocklistArgs.self)
     let enabled = args.enabled ?? true
     let domains = args.domains ?? []
-    let key = "\(enabled)-\(domains.count)-\(domains.first ?? "")-\(domains.last ?? "")"
     // Sur iPhone, WebKit ne dit pas combien de requêtes il bloque : pas de compteur.
     invoke.resolve(["blocked": 0])
     DispatchQueue.main.async {
+      self.shieldOn = enabled
+      self.shieldDomains = domains
+      self.compileRules()
+    }
+  }
+
+  /// Sites où le bouclier est coupé : une règle qui annule les blocages sur leurs pages.
+  @objc public func shieldExceptions(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(SitesArgs.self)
+    invoke.resolve()
+    DispatchQueue.main.async {
+      self.shieldExceptionSites = args.sites ?? []
+      self.compileRules()
+    }
+  }
+
+  /// WebKit ne compte pas les requêtes bloquées.
+  @objc public func pageBlocked(_ invoke: Invoke) {
+    invoke.resolve(["blocked": NSNull()])
+  }
+
+  private func compileRules() {
+    let domains = shieldDomains
+    let exceptions = shieldExceptionSites.sorted()
+    let key = "\(shieldOn)-\(domains.count)-\(domains.first ?? "")-\(domains.last ?? "")-\(exceptions.joined(separator: ","))"
+    do {
       if key == self.rulesKey { return }
       self.rulesKey = key
-      guard enabled, !domains.isEmpty else { return self.applyRules(nil) }
-      let json = ShieldRules.json(domains: domains)
+      guard shieldOn, !domains.isEmpty else { return self.applyRules(nil) }
+      let json = ShieldRules.json(domains: domains, exceptions: exceptions)
       WKContentRuleListStore.default().compileContentRuleList(forIdentifier: RULES_ID, encodedContentRuleList: json) { list, error in
         DispatchQueue.main.async {
           if let error = error { Logger.error("bouclier : \(error.localizedDescription)") }

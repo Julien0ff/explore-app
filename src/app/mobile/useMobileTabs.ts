@@ -41,7 +41,7 @@ function base64ToBytes(dataUrl: string) {
 export function captureThumb(id: string) {
   const tab = useTabs.getState().tabs.find((t) => t.id === id);
   if (!tab?.native || isInternal(tab.url)) return Promise.resolve();
-  return tabsMobile.capture(id).then((data) => (data ? useThumbs.getState().save(id, base64ToBytes(data)) : undefined));
+  return tabsMobile.capture(id).then((data) => (data ? useThumbs.getState().save(id, base64ToBytes(data), tab.isPrivate ? undefined : tab.url) : undefined));
 }
 
 /**
@@ -56,6 +56,8 @@ export function useMobileTabs() {
     let alive = true;
     let offs: (() => void)[] = [];
 
+    // Onglets rouverts au lancement : leurs miniatures de la dernière fois.
+    for (const t of tabs().tabs) if (!t.isPrivate && !isInternal(t.url)) void useThumbs.getState().restore(t.id, t.url);
     void Promise.all([
       tabsMobile.on('loading', ({ id, url }) => known(id) && tabs().patch(id, { loading: true, url })),
       tabsMobile.on('loaded', ({ id, url }) => {

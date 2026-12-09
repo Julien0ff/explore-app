@@ -10,6 +10,8 @@ import java.util.concurrent.atomic.AtomicLong
 class Blocker {
   @Volatile private var enabled = false
   @Volatile private var domains: Set<String> = emptySet()
+  /** Sites où l'utilisateur a coupé le bouclier (hôtes, sans « www. »). */
+  @Volatile private var excepted: Set<String> = emptySet()
   private val count = AtomicLong()
 
   /** Requêtes bloquées depuis le lancement. */
@@ -20,8 +22,20 @@ class Blocker {
     this.enabled = enabled
   }
 
-  fun shouldBlock(host: String?): Boolean {
-    if (!enabled || host.isNullOrEmpty()) return false
+  fun exceptions(sites: Collection<String>) {
+    excepted = sites.mapTo(HashSet(sites.size)) { it.trim().lowercase() }
+  }
+
+  /** Le bouclier est-il coupé pour une page de cet hôte ? */
+  fun excepts(page: String?): Boolean {
+    if (page.isNullOrEmpty()) return false
+    val host = page.lowercase().removePrefix("www.")
+    return excepted.any { host == it || host.endsWith(".$it") }
+  }
+
+  /** `page` : hôte de la page qui demande (null s'il n'est pas connu). */
+  fun shouldBlock(host: String?, page: String? = null): Boolean {
+    if (!enabled || host.isNullOrEmpty() || excepts(page)) return false
     val list = domains
     var candidate = host.trimEnd('.').lowercase()
     while (true) {

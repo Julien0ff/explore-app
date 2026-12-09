@@ -1,9 +1,10 @@
-import { ArrowLeft, DotsThreeVertical, EyeSlash, LockSimple, MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowLeft, DotsThreeVertical, EyeSlash, LockSimple, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useT } from '../store/settings';
 import { splitForDisplay } from '../lib/url';
 import { usePageLabel } from './pageLabel';
 import { PillContent } from './Pill';
 import { useSwipe } from './useSwipe';
+import { useToast } from '../hooks/useToast';
 
 type Props = {
   url: string;
@@ -31,6 +32,9 @@ export function Island(p: Props) {
   const { host, secure } = splitForDisplay(p.url);
   const internal = p.url.startsWith('explore://');
   const swipe = useSwipe(p.onSwipe);
+  // Sur un site, la vue de l'interface n'est que l'îlot : les notifications s'y affichent, par-dessus l'adresse.
+  const { toast, close } = useToast();
+  const message = !p.docked ? toast : null;
   const cls = ['m-island', 'm-glass', p.docked && 'is-docked', p.loading && 'is-loading', p.shrinking ? 'is-shrinking' : p.growing ? 'is-growing' : '']
     .filter(Boolean)
     .join(' ');
@@ -59,6 +63,25 @@ export function Island(p: Props) {
       <button className="m-icon-btn" onClick={() => !swipe.consumed() && p.onMenu()} aria-label={t('Menu', 'Menu')}>
         <DotsThreeVertical size={20} />
       </button>
+      {message && (
+        <div key={message.key} role="status" className="m-island-toast">
+          <span className="min-w-0 flex-1 truncate">{message.text}</span>
+          {message.action && (
+            <button
+              className="btn-primary h-8 flex-none px-3 text-xs"
+              onClick={() => {
+                message.action!.run();
+                close();
+              }}
+            >
+              {message.action.label}
+            </button>
+          )}
+          <button className="m-icon-btn flex-none" aria-label={t('Fermer', 'Close')} onClick={close}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
       {/* Mesure de la pastille : sa largeur fixe la taille de la vue une fois rétractée. */}
       <span
         aria-hidden

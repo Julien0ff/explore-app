@@ -25,6 +25,8 @@ permissions = [
   "allow-open-download",
   "allow-share",
   "allow-install-update",
+  "allow-shield-exceptions",
+  "allow-page-blocked",
   "allow-register-listener",
   "allow-remove-listener",
 ]
