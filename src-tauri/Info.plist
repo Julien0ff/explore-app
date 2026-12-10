@@ -39,6 +39,19 @@
         <string>public.html</string>
       </array>
     </dict>
+    <!-- Lecteur PDF d'Explore : proposé dans « Ouvrir avec », par défaut si on le choisit. -->
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Document PDF</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>com.adobe.pdf</string>
+      </array>
+    </dict>
   </array>
 </dict>
 </plist>

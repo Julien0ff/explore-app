@@ -10,6 +10,7 @@ const PasswordsPage = lazy(() => import('../pages/Passwords'));
 const VpnPage = lazy(() => import('../pages/Vpn'));
 const DownloadsPage = lazy(() => import('../pages/Downloads'));
 const SearchPage = lazy(() => import('../pages/Search'));
+const PdfPage = lazy(() => import('../pages/Pdf'));
 
 /** Page interne d'Explore (explore://…), peinte par l'interface. */
 export function InternalPage({ tab }: { tab: Tab }) {
@@ -30,6 +31,8 @@ export function InternalPage({ tab }: { tab: Tab }) {
         return <DownloadsPage />;
       case 'search':
         return <SearchPage key={page.params.get('q') ?? ''} tabId={tab.id} query={page.params.get('q') ?? ''} vertical={page.params.get('type')} />;
+      case 'pdf':
+        return <PdfPage tab={tab} />;
       default:
         return <NewTab tabId={tab.id} />;
     }

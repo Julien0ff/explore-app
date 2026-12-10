@@ -20,7 +20,7 @@ import { useLibrary, type Download } from '../store/library';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
-import { hostOf } from '../lib/url';
+import { downloadedPdfViewer, hostOf } from '../lib/url';
 import { Empty, PageShell } from './PageShell';
 
 const KINDS: [RegExp, typeof File][] = [
@@ -78,9 +78,12 @@ export default function DownloadsPage() {
     return [...out.entries()];
   }, [downloads, query, locale, t, now]);
 
-  const openFile = (d: Download) =>
-    d.path &&
-    native.openPath(d.path).catch(() => notify(t('Fichier introuvable : il a peut-être été déplacé ou supprimé.', 'File not found: it may have been moved or deleted.')));
+  const openFile = (d: Download) => {
+    if (!d.path) return;
+    const viewer = useSettings.getState().pdfViewer ? downloadedPdfViewer(d.path, d.filename) : null;
+    if (viewer) return void open(viewer);
+    return native.openPath(d.path).catch(() => notify(t('Fichier introuvable : il a peut-être été déplacé ou supprimé.', 'File not found: it may have been moved or deleted.')));
+  };
 
   return (
     <PageShell

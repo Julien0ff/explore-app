@@ -7,7 +7,15 @@ import { shieldOffFor, siteKey, toggleSite } from '../lib/shieldSites';
 import { useActiveTab, useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
 import { useShield } from '../hooks/useShield';
-import { hostOf, isInternal } from '../lib/url';
+
+import { downloadedPdfViewer, hostOf, isInternal } from '../lib/url';
+
+/** Les PDF s'ouvrent dans le lecteur d'Explore, le reste avec l'application du système. */
+function openDownload(path: string, filename: string) {
+  const viewer = useSettings.getState().pdfViewer ? downloadedPdfViewer(path, filename) : null;
+  if (viewer) useTabs.getState().open(viewer);
+  else void native.openPath(path);
+}
 
 /** Panneaux latéraux : ils réduisent la zone web au lieu de la recouvrir. */
 export function SidePanel() {
@@ -49,7 +57,7 @@ export function DownloadsList({ limit }: { limit?: number }) {
           <div className="flex size-8 shrink-0 items-center justify-center rounded-ctl bg-raised text-muted">
             {d.state === 'failed' ? <Warning size={15} className="text-danger" /> : <DownloadSimple size={15} />}
           </div>
-          <button className="min-w-0 flex-1 text-left" disabled={d.state !== 'completed' || !d.path} onClick={() => d.path && native.openPath(d.path)}>
+          <button className="min-w-0 flex-1 text-left" disabled={d.state !== 'completed' || !d.path} onClick={() => d.path && openDownload(d.path, d.filename)}>
             <div className="truncate text-fg">{d.filename || hostOf(d.url)}</div>
             <div className="text-xs text-faint">
               {d.state === 'progressing'

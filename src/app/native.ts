@@ -26,7 +26,7 @@ export type TabAction =
 
 export type ShieldInfo = { enabled: boolean; blocked: number; list_size: number; user_domains: string[] };
 export type Answer = { heading: string; text: string; source: string; url: string; image: string | null };
-export type DefaultBrowserStatus = { supported: boolean; isDefault: boolean };
+export type DefaultBrowserStatus = { supported: boolean; isDefault: boolean; pdfDefault?: boolean };
 export type Weather = { city: string; temperature: number; code: number };
 
 /** Onglets du PC : une webview native par onglet, placée par rectangles. */
@@ -87,10 +87,11 @@ export const native = {
   /** Liens explore:// reçus au lancement, avant que l'interface écoute. */
   pendingLinks: () => call<string[]>('take_deep_links', undefined, []),
   defaultBrowser: {
-    status: () =>
+    status: (): Promise<DefaultBrowserStatus> =>
       isMobileTauri ? tabsMobile.defaultBrowserStatus() : call<DefaultBrowserStatus>('default_browser_status', undefined, { supported: false, isDefault: false }),
     /** Déclare Explore comme navigateur ; le système demande ensuite à l'utilisateur de confirmer. */
-    set: () => (isMobileTauri ? tabsMobile.defaultBrowserSet() : call<void>('default_browser_set')),
+    /** `pdf` : Explore aussi pour les fichiers PDF (bureau). */
+    set: (pdf = false) => (isMobileTauri ? tabsMobile.defaultBrowserSet() : call<void>('default_browser_set', { pdf })),
   },
   presence: (enabled: boolean) => call<void>('presence_set', { enabled }),
   importBookmarks: () => call<string | null>('import_bookmarks_file', undefined, null),
@@ -127,6 +128,19 @@ export const capture = {
   copy: (png: Uint8Array) => invoke<void>('capture_copy', png),
   save: (png: Uint8Array) => invoke<string>('capture_save', png),
   reveal: (path: string) => call<void>('capture_reveal', { path }),
+};
+
+/** Lecteur PDF : le fichier arrive et repart en binaire brut. */
+export const pdf = {
+  fetch: (url: string) =>
+    isTauri ? invoke<ArrayBuffer>('pdf_fetch', { url }).then((b) => new Uint8Array(b)) : fetch(url).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+  /** Boîte « Enregistrer sous » ; le chemin choisi, ou null si annulé. Bureau seulement. */
+  save: (bytes: Uint8Array, name: string) => invoke<string | null>('pdf_save', bytes, { headers: { 'x-name': encodeURIComponent(name) } }),
+  /** Choisit un PDF sur le disque ; l'adresse de sa page dans le lecteur. */
+  pick: () => call<string | null>('pdf_pick', undefined, null),
+  canSave: isTauri && !isMobileTauri,
+  /** Le moteur web envoie (ou non) les liens PDF au lecteur. */
+  setViewer: (enabled: boolean) => (isTauri && !isMobileTauri ? invoke<void>('pdf_viewer_set', { enabled }) : Promise.resolve()),
 };
 
 export const win = {

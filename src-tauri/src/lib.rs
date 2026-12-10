@@ -19,6 +19,7 @@ mod vault;
 mod vpn;
 // Communs au bureau et au mobile.
 mod inbox;
+mod pdf;
 #[cfg_attr(desktop, allow(dead_code))]
 mod release;
 mod shield;
@@ -111,6 +112,7 @@ fn run_mobile() {
             services::weather,
             services::feedback_send,
             release::latest_release,
+            pdf::pdf_fetch,
             take_deep_links,
         ])
         .build(tauri::generate_context!())
@@ -232,6 +234,10 @@ fn run_desktop() {
             capture::capture_copy,
             capture::capture_save,
             capture::capture_reveal,
+            pdf::pdf_fetch,
+            pdf::pdf_save,
+            pdf::pdf_pick,
+            pdf::pdf_viewer_set,
             tabs::clear_browsing_data,
             shield::shield_info,
             shield::shield_domains,

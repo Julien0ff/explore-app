@@ -5,6 +5,21 @@
 export type Notes = { version: string; fr: string[]; en: string[] };
 
 export const WHATS_NEW: Record<string, Notes> = {
+  '2.4.5': {
+    version: '2.4.5',
+    fr: [
+      'Lecteur PDF (ordinateur) : les PDF s’ouvrent dans Explore, avec vignettes, recherche et zoom, au lieu du lecteur brut du système.',
+      'Annotez : surligner, dessiner, écrire, poser une image, et signer à la main (gardée sur cet appareil si vous voulez).',
+      'Enregistrer (Ctrl+S) : une copie du PDF avec vos annotations et les formulaires remplis, lisible dans n’importe quel lecteur.',
+      'Réglages › Général : « Définir par défaut » fait aussi d’Explore votre lecteur PDF (option « Lecteur PDF d’Explore »).',
+    ],
+    en: [
+      'PDF viewer (computer): PDFs open in Explore, with thumbnails, search and zoom, instead of the bare system viewer.',
+      'Annotate: highlight, draw, write, add an image, and sign by hand (kept on this device if you like).',
+      'Save (Ctrl+S): a copy of the PDF with your annotations and filled-in forms, readable in any viewer.',
+      'Settings › General: “Make default” also makes Explore your PDF viewer (“Explore PDF viewer” option).',
+    ],
+  },
   '2.4.0': {
     version: '2.4.0',
     fr: [

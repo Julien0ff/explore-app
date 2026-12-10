@@ -13,6 +13,7 @@ export function usePageLabel() {
       downloads: t('Téléchargements', 'Downloads'),
       passwords: t('Mots de passe', 'Passwords'),
       search: t('Recherche', 'Search'),
+      pdf: 'PDF',
     };
     return page ? names[page] ?? null : null;
   };

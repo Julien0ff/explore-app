@@ -21,7 +21,7 @@ struct Tab {
 
 pub struct Tabs {
     tabs: Mutex<HashMap<String, Tab>>,
-    proxy: Url,
+    pub(crate) proxy: Url,
 }
 
 impl Tabs {
@@ -454,6 +454,11 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
             move |url| {
                 if url.scheme() == "explore" {
                     emit(&app, "tab:internal", TabPayload { id: id.clone(), url: Some(url.to_string()), title: None });
+                    return false;
+                }
+                // Lien vers un PDF : le lecteur d'Explore plutôt que celui du moteur web (ou un téléchargement).
+                if crate::pdf::intercept(url) {
+                    emit(&app, "tab:internal", TabPayload { id: id.clone(), url: Some(crate::pdf::viewer_url(url)), title: None });
                     return false;
                 }
                 true

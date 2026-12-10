@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import { ArrowCircleUp, ArrowClockwise, ArrowsVertical, Camera, ArrowLeft, ArrowRight, BookOpenText, BookmarkSimple, ClockCounterClockwise, Code, Columns, DotsThreeVertical, DownloadSimple, EyeSlash, FloppyDisk, GearSix, GlobeHemisphereWest, Key, MagnifyingGlass, Minus, PictureInPicture, Plus, Shield, ShieldSlash, User, X } from '@phosphor-icons/react';
-import { native } from '../native';
+import { ArrowCircleUp, ArrowClockwise, ArrowsVertical, Camera, ArrowLeft, ArrowRight, BookOpenText, BookmarkSimple, ClockCounterClockwise, Code, Columns, DotsThreeVertical, DownloadSimple, EyeSlash, FilePdf, FloppyDisk, GearSix, GlobeHemisphereWest, Key, MagnifyingGlass, Minus, PictureInPicture, Plus, Shield, ShieldSlash, User, X } from '@phosphor-icons/react';
+import { native, pdf } from '../native';
 import { useLibrary } from '../store/library';
 import { useSettings, useT } from '../store/settings';
 import { useActiveTab, useTabs } from '../store/tabs';
@@ -10,7 +10,7 @@ import { ACTION_LABELS, runAction, takeScreenshot } from '../lib/actions';
 // macOS (WKWebView) ne capture que la zone visible.
 const fullPageCapture = !/Mac/.test(navigator.userAgent);
 import { prettyCombo } from '../lib/keys';
-import { isInternal } from '../lib/url';
+import { isInternal, pdfSource } from '../lib/url';
 import { AddressBar } from './AddressBar';
 import { cloudConfigured } from '../lib/cloud';
 import { useMenu } from '../hooks/useMenu';
@@ -66,6 +66,8 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
   const menu = useMenu();
   const menuButton = useRef<HTMLButtonElement>(null);
   const web = tab.native && !isInternal(tab.url);
+  // PDF ouvert depuis une page : elle est toujours dans la webview, « Précédent » la remontre.
+  const backFromPdf = tab.native && pdfSource(tab.url) !== null;
   const active = downloads.some((d) => d.state === 'progressing');
   const lang = settings.language;
   const hint = (id: keyof typeof ACTION_LABELS) => prettyCombo(settings.shortcuts[id], lang);
@@ -86,6 +88,9 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
       'separator',
       { label: t('Historique', 'History'), icon: <ClockCounterClockwise size={14} />, hint: hint('history'), onSelect: () => tabs.open('explore://history') },
       { label: t('Favoris', 'Bookmarks'), icon: <BookmarkSimple size={14} />, onSelect: () => tabs.open('explore://bookmarks') },
+      ...(pdf.canSave
+        ? [{ label: t('Ouvrir un PDF…', 'Open a PDF…'), icon: <FilePdf size={14} />, onSelect: () => void pdf.pick().then((url) => url && tabs.open(url)) }]
+        : []),
       { label: t('Téléchargements', 'Downloads'), icon: <DownloadSimple size={14} />, hint: hint('downloads'), onSelect: () => togglePanel('downloads') },
       { label: t('Mots de passe', 'Passwords'), icon: <Key size={14} />, onSelect: () => tabs.open('explore://passwords') },
       { label: 'VPN', icon: <GlobeHemisphereWest size={14} />, onSelect: () => tabs.open('explore://vpn') },
@@ -123,7 +128,12 @@ export function Toolbar({ controls }: { controls: 'start' | 'end' | null }) {
   return (
     <div className="relative flex h-11 shrink-0 items-center gap-1 pr-1 pl-2" data-drag>
       {controls === 'start' && <WindowControls side="start" />}
-      <button className="btn-icon" disabled={!web} title={t('Précédent', 'Back')} onClick={() => act('back')}>
+      <button
+        className="btn-icon"
+        disabled={!web && !backFromPdf}
+        title={t('Précédent', 'Back')}
+        onClick={() => (backFromPdf ? void native.tabs.url(tab.id).then((url) => url && /^https?:/.test(url) && tabs.patch(tab.id, { url, loading: false })) : act('back'))}
+      >
         <ArrowLeft size={16} />
       </button>
       <button className="btn-icon" disabled={!web} title={t('Suivant', 'Forward')} onClick={() => act('forward')}>

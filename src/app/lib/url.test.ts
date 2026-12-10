@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostOf, internalPage, resolveInput, splitForDisplay } from './url';
+import { downloadedPdfViewer, fileUrl, hostOf, internalPage, isPdfUrl, pdfSource, pdfViewerUrl, resolveInput, splitForDisplay } from './url';
 import { normalizeCombo, prettyCombo } from './keys';
 import { parseBookmarksHtml } from './bookmarks';
 
@@ -61,5 +61,31 @@ describe('imports', () => {
     expect(items.find((b) => b.title === 'GitHub')?.parentId).toBe(folder.id);
     expect(items.find((b) => b.title === 'Wiki')?.parentId).toBeNull();
     expect(items.some((b) => b.title === 'Bad')).toBe(false);
+  });
+});
+
+describe('lecteur PDF', () => {
+  it('reconnaît les liens directs vers un PDF', () => {
+    expect(isPdfUrl('https://x.org/docs/Rapport.PDF?v=2')).toBe(true);
+    expect(isPdfUrl('file:///home/a/b.pdf')).toBe(true);
+    expect(isPdfUrl('https://x.org/a.pdf#explore-raw')).toBe(false);
+    expect(isPdfUrl('https://x.org/pdf/view')).toBe(false);
+    expect(isPdfUrl('explore://pdf?src=x')).toBe(false);
+  });
+
+  it('aller-retour entre le fichier et la page du lecteur', () => {
+    const src = 'https://x.org/a b.pdf?x=1&y=2';
+    const page = pdfViewerUrl(src);
+    expect(internalPage(page)?.page).toBe('pdf');
+    expect(pdfSource(page)).toBe(src);
+    expect(splitForDisplay(page).host).toBe('x.org');
+  });
+
+  it('chemins du disque en file://', () => {
+    expect(fileUrl('/home/me/Mon rapport.pdf')).toBe('file:///home/me/Mon%20rapport.pdf');
+    expect(fileUrl('C:\\Users\\me\\a#1.pdf')).toBe('file:///C:/Users/me/a%231.pdf');
+    expect(downloadedPdfViewer('/tmp/a.pdf', 'a.pdf')).toBe(pdfViewerUrl('file:///tmp/a.pdf'));
+    expect(downloadedPdfViewer('content://x/1', 'a.pdf')).toBeNull();
+    expect(downloadedPdfViewer('/tmp/a.zip', 'a.zip')).toBeNull();
   });
 });

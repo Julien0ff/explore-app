@@ -2,7 +2,7 @@
   "name": "explore-browser",
   "private": true,
   "type": "module",
-  "version": "2.4.0",
+  "version": "2.4.5",
   "description": "Explore — navigateur web léger",
   "author": "Foxy",
   "license": "GPL-3.0",
@@ -27,6 +27,7 @@
     "@tauri-apps/plugin-process": "^2.3.0",
     "@tauri-apps/plugin-updater": "^2.9.0",
     "firebase": "^12.19.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zustand": "^5.0.8"

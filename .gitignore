@@ -45,3 +45,6 @@ YT-Download/
 # Projets natifs mobiles : générés en CI (tauri android/ios init)
 src-tauri/gen/android
 src-tauri/gen/apple
+
+# Ressources de pdf.js copiées au build (vite.config.ts)
+public/pdfjs/

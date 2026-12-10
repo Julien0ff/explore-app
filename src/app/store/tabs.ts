@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { native } from '../native';
-import { isInternal, NEW_TAB, resolveInput, uid } from '../lib/url';
+import { isMobileTauri } from '../mobile/bridge';
+import { isInternal, isPdfUrl, NEW_TAB, pdfViewerUrl, resolveInput, uid } from '../lib/url';
 import { useSettings } from './settings';
 import { useUi } from './ui';
 
@@ -261,6 +262,8 @@ export const useTabs = create<TabsStore>()((set, get) => ({
   load(id, url) {
     const tab = get().tabs.find((t) => t.id === id);
     if (!tab) return;
+    // Lecteur PDF d'Explore : au bureau pour l'instant (sur mobile, le fichier se télécharge).
+    if (!isMobileTauri && useSettings.getState().pdfViewer && isPdfUrl(url)) url = pdfViewerUrl(url);
     if (isInternal(url)) {
       get().patch(id, { url, loading: false, reader: false });
       return;

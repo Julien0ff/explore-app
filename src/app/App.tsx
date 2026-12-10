@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { pdf } from './native';
 import { EyeSlash, GearSix as SettingsIcon, SidebarSimple } from '@phosphor-icons/react';
 import { useSettings, useT } from './store/settings';
 import { useTabs } from './store/tabs';
@@ -99,6 +100,9 @@ export function App() {
   useThumbCapture();
   useShieldSites();
   useDeviceSync();
+  // Le moteur web suit le réglage « Lecteur PDF d'Explore » pour les liens cliqués dans les pages.
+  const pdfViewer = useSettings((x) => x.pdfViewer);
+  useEffect(() => void pdf.setViewer(pdfViewer).catch(() => undefined), [pdfViewer]);
   const { tabPosition, windowStyle, showBookmarksBar, ambient, cardLayout } = useSettings();
   // Éclairage ambiant : couleur de la page web affichée (pas des pages internes).
   const ambientColor = useTabs((s) => {

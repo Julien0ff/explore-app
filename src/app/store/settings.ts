@@ -74,6 +74,8 @@ export type Settings = {
   shortcuts: Record<ActionId, string>;
   discordPresence: boolean;
   savePasswords: boolean;
+  /** Lecteur PDF d'Explore (bureau) ; coupé, les PDF passent par le moteur web ou se téléchargent. */
+  pdfViewer: boolean;
   ambient: boolean;
   /** Page web présentée en carte, détachée du cadre de la fenêtre. */
   cardLayout: boolean;
@@ -120,6 +122,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcuts: DEFAULT_SHORTCUTS,
   discordPresence: true,
   savePasswords: true,
+  pdfViewer: true,
   ambient: true,
   cardLayout: false,
   autoUpdate: false,

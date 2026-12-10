@@ -1,8 +1,8 @@
 import { useT } from '../store/settings';
 import type { Tab } from '../store/tabs';
-import { hostOf, internalPage } from '../lib/url';
+import { hostOf, internalPage, type InternalPage } from '../lib/url';
 
-const INTERNAL_TITLES: Record<string, [string, string]> = {
+const INTERNAL_TITLES: Record<InternalPage, [string, string]> = {
   newtab: ['Nouvel onglet', 'New tab'],
   history: ['Historique', 'History'],
   bookmarks: ['Favoris', 'Bookmarks'],
@@ -11,6 +11,7 @@ const INTERNAL_TITLES: Record<string, [string, string]> = {
   vpn: ['VPN', 'VPN'],
   downloads: ['Téléchargements', 'Downloads'],
   search: ['Recherche', 'Search'],
+  pdf: ['PDF', 'PDF'],
 };
 
 export function useTabTitle() {
@@ -19,6 +20,7 @@ export function useTabTitle() {
     const page = internalPage(tab.url);
     if (page) {
       if (page.page === 'search' && page.params.get('q')) return page.params.get('q')!;
+      if (page.page === 'pdf' && tab.title) return tab.title;
       const [fr, en] = INTERNAL_TITLES[page.page];
       return t(fr, en);
     }

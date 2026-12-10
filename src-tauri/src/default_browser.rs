@@ -5,6 +5,9 @@ use tauri::Url;
 /// ProgID Windows des pages et liens web ouverts par Explore.
 #[cfg_attr(not(windows), allow(dead_code))]
 const PROG_ID: &str = "ExploreHTML";
+/// ProgID Windows des PDF ouverts dans le lecteur d'Explore.
+#[cfg_attr(not(windows), allow(dead_code))]
+const PDF_PROG_ID: &str = "ExplorePDF";
 /// Nom sous lequel Explore est déclaré comme navigateur (Windows).
 #[cfg_attr(not(windows), allow(dead_code))]
 const APP_KEY: &str = r"Software\Clients\StartMenuInternet\Explore";
@@ -13,7 +16,7 @@ const APP_KEY: &str = r"Software\Clients\StartMenuInternet\Explore";
 const DESKTOP_FILE: &str = "explore-browser.desktop";
 
 /// Liens à ouvrir parmi les arguments de lancement (le premier est le programme) :
-/// adresses http/https, et pages .html/.htm qui existent sur le disque.
+/// adresses http/https, et pages .html/.htm ou PDF qui existent sur le disque.
 pub fn links_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<String> {
     args.into_iter()
         .skip(1)
@@ -25,11 +28,11 @@ pub fn links_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<String> {
                 _ => std::path::PathBuf::from(&arg),
             };
             let path = path.as_path();
-            let html = path
+            let known = path
                 .extension()
                 .and_then(|e| e.to_str())
-                .is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
-            if !html || !path.is_file() {
+                .is_some_and(|e| ["html", "htm", "pdf"].iter().any(|k| e.eq_ignore_ascii_case(k)));
+            if !known || !path.is_file() {
                 return None;
             }
             let path = std::fs::canonicalize(path).ok()?;
@@ -53,12 +56,18 @@ pub fn registry_entries(exe: &str) -> Vec<(String, String, String)> {
         entry(&format!(r"{caps}\URLAssociations"), "https", PROG_ID),
         entry(&format!(r"{caps}\FileAssociations"), ".html", PROG_ID),
         entry(&format!(r"{caps}\FileAssociations"), ".htm", PROG_ID),
+        entry(&format!(r"{caps}\FileAssociations"), ".pdf", PDF_PROG_ID),
         entry(&format!(r"{APP_KEY}\DefaultIcon"), "", &icon),
         entry(&format!(r"{APP_KEY}\shell\open\command"), "", &format!("\"{exe}\"")),
         entry(r"Software\RegisteredApplications", "Explore", &caps),
         entry(&format!(r"Software\Classes\{PROG_ID}"), "", "Page web Explore"),
         entry(&format!(r"Software\Classes\{PROG_ID}\DefaultIcon"), "", &icon),
         entry(&format!(r"Software\Classes\{PROG_ID}\shell\open\command"), "", &format!("\"{exe}\" \"%1\"")),
+        entry(&format!(r"Software\Classes\{PDF_PROG_ID}"), "", "Document PDF (Explore)"),
+        entry(&format!(r"Software\Classes\{PDF_PROG_ID}\DefaultIcon"), "", &icon),
+        entry(&format!(r"Software\Classes\{PDF_PROG_ID}\shell\open\command"), "", &format!("\"{exe}\" \"%1\"")),
+        // Explore apparaît dans « Ouvrir avec » des PDF, sans prendre la place du lecteur actuel.
+        entry(r"Software\Classes\.pdf\OpenWithProgids", PDF_PROG_ID, ""),
     ]
 }
 
@@ -66,7 +75,7 @@ pub fn registry_entries(exe: &str) -> Vec<(String, String, String)> {
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn desktop_entry(exec: &str) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=Explore\nGenericName=Navigateur web\nExec=\"{exec}\" %u\nIcon=explore\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=explore\nNoDisplay=true\n"
+        "[Desktop Entry]\nType=Application\nName=Explore\nGenericName=Navigateur web\nExec=\"{exec}\" %u\nIcon=explore\nTerminal=false\nCategories=Network;WebBrowser;\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;application/pdf;\nStartupWMClass=explore\nNoDisplay=true\n"
     )
 }
 
@@ -79,24 +88,30 @@ pub fn linux_exec() -> String {
     }
 }
 
-/// Explore est-il déclaré, et choisi, comme navigateur par défaut ?
+/// Explore est-il déclaré, et choisi, comme navigateur (et lecteur PDF) par défaut ?
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub supported: bool,
     pub is_default: bool,
+    pub pdf_default: bool,
 }
 
 #[tauri::command]
 pub fn default_browser_status() -> Status {
-    Status { supported: cfg!(any(windows, target_os = "linux", target_os = "macos")), is_default: platform::is_default() }
+    Status {
+        supported: cfg!(any(windows, target_os = "linux", target_os = "macos")),
+        is_default: platform::is_default(),
+        pdf_default: platform::is_pdf_default(),
+    }
 }
 
 /// Déclare Explore comme navigateur, puis demande au système d'en faire le navigateur par défaut
 /// (Windows : la page « Applications par défaut » s'ouvre ; macOS : le système demande confirmation).
+/// `pdf` : aussi pour les fichiers PDF (option « Lecteur PDF d'Explore »).
 #[tauri::command]
-pub fn default_browser_set() -> Result<(), String> {
-    platform::set()
+pub fn default_browser_set(pdf: Option<bool>) -> Result<(), String> {
+    platform::set(pdf.unwrap_or(false))
 }
 
 /// Réécrit la déclaration si elle existe déjà : le chemin du programme a pu changer (mise à jour, AppImage déplacée).
@@ -106,7 +121,7 @@ pub fn refresh() {
 
 #[cfg(windows)]
 mod platform {
-    use super::{registry_entries, APP_KEY, PROG_ID};
+    use super::{registry_entries, APP_KEY, PDF_PROG_ID, PROG_ID};
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
 
@@ -120,9 +135,10 @@ mod platform {
         Ok(())
     }
 
-    pub fn set() -> Result<(), String> {
+    pub fn set(_pdf: bool) -> Result<(), String> {
         register()?;
-        // Windows ne laisse pas une application se choisir elle-même : on ouvre la page des réglages.
+        // Windows ne laisse pas une application se choisir elle-même : on ouvre la page des réglages
+        // d'Explore, où l'on choisit aussi pour .pdf.
         tauri_plugin_opener::open_url("ms-settings:defaultapps?registeredAppUser=Explore", None::<&str>).map_err(|e| e.to_string())
     }
 
@@ -131,6 +147,13 @@ mod platform {
             .open_subkey(r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice")
             .and_then(|k| k.get_value::<String, _>("ProgId"))
             .is_ok_and(|id| id == PROG_ID)
+    }
+
+    pub fn is_pdf_default() -> bool {
+        RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice")
+            .and_then(|k| k.get_value::<String, _>("ProgId"))
+            .is_ok_and(|id| id == PDF_PROG_ID)
     }
 
     pub fn refresh() {
@@ -162,8 +185,11 @@ mod platform {
         Ok(())
     }
 
-    pub fn set() -> Result<(), String> {
+    pub fn set(pdf: bool) -> Result<(), String> {
         register()?;
+        if pdf {
+            let _ = Command::new("xdg-mime").args(["default", DESKTOP_FILE, "application/pdf"]).status();
+        }
         let ok = Command::new("xdg-settings")
             .args(["set", "default-web-browser", DESKTOP_FILE])
             .status()
@@ -182,6 +208,13 @@ mod platform {
             .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == DESKTOP_FILE)
     }
 
+    pub fn is_pdf_default() -> bool {
+        Command::new("xdg-mime")
+            .args(["query", "default", "application/pdf"])
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == DESKTOP_FILE)
+    }
+
     pub fn refresh() {
         if applications_dir().is_some_and(|d| d.join(DESKTOP_FILE).exists()) {
             let _ = register();
@@ -191,17 +224,48 @@ mod platform {
 
 #[cfg(target_os = "macos")]
 mod platform {
+    use objc2::rc::Retained;
     use objc2_app_kit::NSWorkspace;
     use objc2_foundation::{NSBundle, NSString, NSURL};
+    use std::ffi::c_void;
 
-    pub fn set() -> Result<(), String> {
+    /// Lecteur (et non éditeur) d'un type de fichier.
+    const ROLE_VIEWER: u32 = 0x0000_0002;
+    const PDF_TYPE: &str = "com.adobe.pdf";
+
+    // Launch Services : NSString et CFString sont interchangeables (« toll-free bridging »).
+    #[link(name = "CoreServices", kind = "framework")]
+    extern "C" {
+        fn LSSetDefaultRoleHandlerForContentType(content_type: *const c_void, role: u32, bundle_id: *const c_void) -> i32;
+        fn LSCopyDefaultRoleHandlerForContentType(content_type: *const c_void, role: u32) -> *mut NSString;
+    }
+
+    pub fn set(pdf: bool) -> Result<(), String> {
         let workspace = NSWorkspace::sharedWorkspace();
         let app = NSBundle::mainBundle().bundleURL();
         for scheme in ["http", "https"] {
             // Le système demande lui-même confirmation à l'utilisateur.
             workspace.setDefaultApplicationAtURL_toOpenURLsWithScheme_completionHandler(&app, &NSString::from_str(scheme), None);
         }
+        if pdf {
+            if let Some(id) = NSBundle::mainBundle().bundleIdentifier() {
+                let kind = NSString::from_str(PDF_TYPE);
+                unsafe {
+                    LSSetDefaultRoleHandlerForContentType(Retained::as_ptr(&kind).cast(), ROLE_VIEWER, Retained::as_ptr(&id).cast());
+                }
+            }
+        }
         Ok(())
+    }
+
+    pub fn is_pdf_default() -> bool {
+        let kind = NSString::from_str(PDF_TYPE);
+        let raw = unsafe { LSCopyDefaultRoleHandlerForContentType(Retained::as_ptr(&kind).cast(), ROLE_VIEWER) };
+        // Copie (« Copy ») : elle nous revient, Retained la libère.
+        let Some(handler) = (unsafe { Retained::from_raw(raw) }) else { return false };
+        NSBundle::mainBundle()
+            .bundleIdentifier()
+            .is_some_and(|id| id.to_string().eq_ignore_ascii_case(&handler.to_string()))
     }
 
     pub fn is_default() -> bool {
@@ -221,10 +285,13 @@ mod platform {
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod platform {
-    pub fn set() -> Result<(), String> {
+    pub fn set(_pdf: bool) -> Result<(), String> {
         Err("non pris en charge".into())
     }
     pub fn is_default() -> bool {
+        false
+    }
+    pub fn is_pdf_default() -> bool {
         false
     }
     pub fn refresh() {}
@@ -240,21 +307,25 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let page = dir.join("Page Test.HTML");
         std::fs::write(&page, "<p>x</p>").unwrap();
+        let pdf = dir.join("Rapport.pdf");
+        std::fs::write(&pdf, "%PDF-1.7").unwrap();
         let args = vec![
             "explore".into(),
             "--flag".into(),
             "https://example.com/a?b=1".into(),
             "http://x.org".into(),
             "notes.txt".into(),
+            pdf.to_string_lossy().into_owned(),
             "ftp://x".into(),
             page.to_string_lossy().into_owned(),
             dir.join("absent.html").to_string_lossy().into_owned(),
         ];
         let links = links_from_args(args);
-        assert_eq!(links.len(), 3);
+        assert_eq!(links.len(), 4);
         assert_eq!(links[0], "https://example.com/a?b=1");
         assert_eq!(links[1], "http://x.org/");
-        assert!(links[2].starts_with("file://") && links[2].ends_with("Page%20Test.HTML"));
+        assert!(links[2].starts_with("file://") && links[2].ends_with("Rapport.pdf"));
+        assert!(links[3].starts_with("file://") && links[3].ends_with("Page%20Test.HTML"));
     }
 
     #[test]
@@ -285,13 +356,15 @@ mod tests {
         assert_eq!(get(r"Software\Clients\StartMenuInternet\Explore\Capabilities\URLAssociations", "https").unwrap(), "ExploreHTML");
         assert_eq!(get(r"Software\Clients\StartMenuInternet\Explore\Capabilities\FileAssociations", ".html").unwrap(), "ExploreHTML");
         assert_eq!(get(r"Software\RegisteredApplications", "Explore").unwrap(), r"Software\Clients\StartMenuInternet\Explore\Capabilities");
+        assert_eq!(get(r"Software\Clients\StartMenuInternet\Explore\Capabilities\FileAssociations", ".pdf").unwrap(), "ExplorePDF");
+        assert_eq!(get(r"Software\Classes\ExplorePDF\shell\open\command", "").unwrap(), format!("\"{exe}\" \"%1\""));
     }
 
     #[test]
     fn desktop_entry_handles_web_links() {
         let d = desktop_entry("/home/a b/Explore.AppImage");
         assert!(d.contains("Exec=\"/home/a b/Explore.AppImage\" %u"));
-        assert!(d.contains("MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;"));
+        assert!(d.contains("MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;application/pdf;"));
         assert!(d.contains("Name=Explore"));
         // Déclaration seulement : pas de second « Explore » dans le menu des applications.
         assert!(d.contains("NoDisplay=true"));

@@ -49,24 +49,33 @@ function DefaultBrowserRow() {
     };
   }, []);
 
+  const pdf = useSettings((x) => x.pdfViewer) && !isMobile;
   if (!status?.supported) return null;
+  const done = status.isDefault && (!pdf || status.pdfDefault);
   // Le système demande confirmation dans sa propre fenêtre : on relit l'état jusqu'à la réponse (1 min au plus).
   const makeDefault = () =>
-    native.defaultBrowser.set().then(
+    native.defaultBrowser.set(pdf).then(
       () => {
         let tries = 0;
         const poll = setInterval(() => {
           void native.defaultBrowser.status().then((s) => {
             setStatus(s);
-            if (s.isDefault || ++tries >= 60) clearInterval(poll);
+            if ((s.isDefault && (!pdf || s.pdfDefault)) || ++tries >= 60) clearInterval(poll);
           });
         }, 1000);
       },
       (e) => useUi.getState().notify(e instanceof Error ? e.message : String(e)),
     );
   return (
-    <Row label={t('Navigateur par défaut', 'Default browser')} hint={t('Les liens ouverts depuis les autres applications s’ouvriront dans Explore.', 'Links opened from other apps will open in Explore.')}>
-      {status.isDefault ? (
+    <Row
+      label={t('Navigateur par défaut', 'Default browser')}
+      hint={
+        pdf
+          ? t('Les liens et les PDF ouverts depuis les autres applications s’ouvriront dans Explore.', 'Links and PDFs opened from other apps will open in Explore.')
+          : t('Les liens ouverts depuis les autres applications s’ouvriront dans Explore.', 'Links opened from other apps will open in Explore.')
+      }
+    >
+      {done ? (
         <span className="text-muted">✓ {t('Explore est par défaut', 'Explore is the default')}</span>
       ) : (
         <button className="btn" onClick={() => void makeDefault()}>
@@ -207,6 +216,14 @@ export default function SettingsPage({ section: initial }: { section: string | n
                 options={(Object.keys(SEARCH_ENGINES) as SearchEngine[]).map((e) => [e, SEARCH_ENGINES[e].name])}
               />
             </Row>
+            {!isMobile && (
+              <Row
+                label={t('Lecteur PDF d’Explore', 'Explore PDF viewer')}
+                hint={t('Lire, annoter, signer et enregistrer les PDF dans Explore. Coupé, ils s’ouvrent avec le moteur web ou se téléchargent.', 'Read, annotate, sign and save PDFs in Explore. Off, they open with the web engine or download.')}
+              >
+                <Switch checked={s.pdfViewer} onChange={(pdfViewer) => s.set({ pdfViewer })} label={t('Lecteur PDF d’Explore', 'Explore PDF viewer')} />
+              </Row>
+            )}
             <DefaultBrowserRow />
             <Row label={t('Rouvrir les onglets au démarrage', 'Reopen tabs on startup')} hint={t('Les onglets privés ne sont jamais conservés.', 'Private tabs are never kept.')}>
               <Switch checked={s.restoreTabs} onChange={(restoreTabs) => s.set({ restoreTabs })} label={t('Rouvrir les onglets', 'Reopen tabs')} />
