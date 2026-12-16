@@ -167,19 +167,31 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
             Some((_, tab)) => {
                 log(format!("placement {i}: {}", measure(&ui, &window, &tab).await));
                 if i == 7 {
-                    // Simple lien vers une page de connexion : attendu dans un onglet (évènement tab:open).
-                    log("lien de connexion".into());
-                    let click = "const a = document.createElement('a'); a.href = 'https://github.com/login'; a.target = '_blank'; document.body.append(a); a.click()";
-                    // Comme un vrai clic : sans geste de l'utilisateur, WebView2 bloque l'ouverture.
-                    #[cfg(windows)]
-                    log(format!("clic: {:?}", crate::capture::cdp(&tab, "Runtime.evaluate", serde_json::json!({ "expression": click, "userGesture": true }), 5).await));
-                    #[cfg(not(windows))]
-                    let _ = tab.eval(click);
-                    tokio::time::sleep(Duration::from_secs(4)).await;
+                    new_tab_links(&tab, log).await;
                 }
             }
             None => log(format!("placement {i}: aucune webview créée")),
         }
+    }
+}
+
+/// Vrais clics de souris sur deux liens target=_blank : un ordinaire, puis une page de connexion.
+/// Les deux doivent s'ouvrir dans un onglet (évènement tab:open), pas dans une fenêtre (tab:window).
+async fn new_tab_links(tab: &tauri::Webview, log: &impl Fn(String)) {
+    for url in ["https://example.org/lien", "https://github.com/login"] {
+        log(format!("clic sur {url}"));
+        let _ = tab.eval(format!(
+            "document.body.innerHTML = '<a target=_blank style=\"position:fixed;inset:0;background:#ccc\" href=\"{url}\">lien</a>'"
+        ));
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        #[cfg(windows)]
+        for kind in ["mousePressed", "mouseReleased"] {
+            let at = serde_json::json!({ "type": kind, "x": 100, "y": 100, "button": "left", "clickCount": 1 });
+            if let Err(e) = crate::capture::cdp(tab, "Input.dispatchMouseEvent", at, 5).await {
+                log(format!("clic impossible : {e}"));
+            }
+        }
+        tokio::time::sleep(Duration::from_secs(4)).await;
     }
 }
 
