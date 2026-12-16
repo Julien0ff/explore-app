@@ -121,9 +121,9 @@ fn skip_welcome() -> String {
     SKIP_WELCOME.replace("__VERSION__", env!("CARGO_PKG_VERSION"))
 }
 
-/// Emplacement que l'interface réserve à la page, en pixels logiques.
+/// Emplacement que l'interface réserve à la page, en pixels physiques.
 const PANE: &str = "(() => { const r = document.querySelector('[data-web-pane]')?.getBoundingClientRect(); \
- return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(',') : 'aucun'; })()";
+ return r ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * devicePixelRatio)).join(',') + ' (x' + devicePixelRatio + ')' : 'aucun'; })()";
 
 /// Phase 3 : des pages .html du disque, très rapides à charger, doivent remplir leur emplacement.
 async fn placement(app: &AppHandle, log: &impl Fn(String)) {
@@ -164,7 +164,15 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
         }
         tokio::time::sleep(Duration::from_secs(5)).await;
         match app.webviews().into_iter().find(|(l, _)| l.starts_with("tab-") && !before.contains(l)) {
-            Some((_, tab)) => log(format!("placement {i}: {}", measure(&ui, &window, &tab).await)),
+            Some((_, tab)) => {
+                log(format!("placement {i}: {}", measure(&ui, &window, &tab).await));
+                if i == 7 {
+                    // Simple lien vers une page de connexion : attendu dans un onglet (évènement tab:open).
+                    log("lien de connexion".into());
+                    let _ = tab.eval("const a = document.createElement('a'); a.href = 'https://github.com/login'; a.target = '_blank'; document.body.append(a); a.click()");
+                    tokio::time::sleep(Duration::from_secs(4)).await;
+                }
+            }
             None => log(format!("placement {i}: aucune webview créée")),
         }
     }
@@ -172,11 +180,10 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
 
 async fn measure(ui: &tauri::Webview, window: &tauri::Window, tab: &tauri::Webview) -> String {
     let pane = crate::script::eval_string(ui, PANE).await;
-    let scale = window.scale_factor().unwrap_or(1.0);
-    let at = tab.position().map(|p| p.to_logical::<f64>(scale));
-    let size = tab.size().map(|s| s.to_logical::<f64>(scale));
+    let scale = window.scale_factor();
+    let (at, size) = (tab.position(), tab.size());
     let seen = crate::script::eval_string(tab, "innerWidth + 'x' + innerHeight + ' ' + document.visibilityState").await;
-    format!("emplacement {pane:?} ; webview {at:?} {size:?} ; page {seen:?}")
+    format!("emplacement {pane:?} ; webview {at:?} {size:?} ; page {seen:?} ; écran {scale:?}")
 }
 
 const FAST_BYTES: usize = 300 * 1024 * 1024;
