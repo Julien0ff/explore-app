@@ -39,7 +39,7 @@ pub fn spawn(app: &AppHandle) {
             let _ = writeln!(f, "[{:>6} ms] {line}", start.elapsed().as_millis());
         }
     };
-    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down", "download", "tab:open"] {
+    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down", "download", "download:progress", "tab:open"] {
         let log = log.clone();
         app.listen_any(event, move |e| log(format!("{event} {}", e.payload())));
     }
@@ -169,7 +169,12 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
                 if i == 7 {
                     // Simple lien vers une page de connexion : attendu dans un onglet (évènement tab:open).
                     log("lien de connexion".into());
-                    let _ = tab.eval("const a = document.createElement('a'); a.href = 'https://github.com/login'; a.target = '_blank'; document.body.append(a); a.click()");
+                    let click = "const a = document.createElement('a'); a.href = 'https://github.com/login'; a.target = '_blank'; document.body.append(a); a.click()";
+                    // Comme un vrai clic : sans geste de l'utilisateur, WebView2 bloque l'ouverture.
+                    #[cfg(windows)]
+                    let _ = crate::capture::cdp(&tab, "Runtime.evaluate", serde_json::json!({ "expression": click, "userGesture": true }), 5).await;
+                    #[cfg(not(windows))]
+                    let _ = tab.eval(click);
                     tokio::time::sleep(Duration::from_secs(4)).await;
                 }
             }

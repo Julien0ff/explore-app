@@ -2,7 +2,7 @@
   "name": "explore-browser",
   "private": true,
   "type": "module",
-  "version": "2.4.5",
+  "version": "2.4.6",
   "description": "Explore — navigateur web léger",
   "author": "Foxy",
   "license": "GPL-3.0",
