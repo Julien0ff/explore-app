@@ -40,7 +40,7 @@ jobs:
             $launch = @{ FilePath = "src-tauri\target\debug\explore.exe"; PassThru = $true }
             if ($phase -ge 3) { $launch.ArgumentList = "`"$page`"" }
             $p = Start-Process @launch
-            if (-not $p.WaitForExit(240000)) { "phase $phase timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
+            if (-not $p.WaitForExit(300000)) { "phase $phase timeout: app still running" | Add-Content $log; Stop-Process $p -Force }
             "phase $phase exit code: $($p.ExitCode)" | Add-Content $log
           }
           # Une seule annotation (GitHub n'en garde que 10 par étape) ; %0A = retour à la ligne.
