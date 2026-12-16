@@ -39,7 +39,7 @@ pub fn spawn(app: &AppHandle) {
             let _ = writeln!(f, "[{:>6} ms] {line}", start.elapsed().as_millis());
         }
     };
-    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down"] {
+    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down", "download", "tab:open"] {
         let log = log.clone();
         app.listen_any(event, move |e| log(format!("{event} {}", e.payload())));
     }
@@ -51,6 +51,13 @@ pub fn spawn(app: &AppHandle) {
             }
         };
         tokio::time::sleep(Duration::from_secs(8)).await;
+        if std::env::var("EXPLORE_SMOKE_PHASE").is_ok_and(|p| p == "3") {
+            placement(&app, &log).await;
+            downloads(&app, &log).await;
+            log("fin".into());
+            app.exit(0);
+            return;
+        }
         if phase2 {
             log("phase 2 : onglet restauré".into());
             tokio::time::sleep(Duration::from_secs(10)).await;
@@ -98,6 +105,110 @@ pub fn spawn(app: &AppHandle) {
         log("fin".into());
         app.exit(0);
     });
+}
+
+/// Emplacement que l'interface réserve à la page, en pixels logiques.
+const PANE: &str = "(() => { const r = document.querySelector('[data-web-pane]')?.getBoundingClientRect(); \
+ return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(',') : 'aucun'; })()";
+
+/// Phase 3 : des pages .html du disque, très rapides à charger, doivent remplir leur emplacement.
+async fn placement(app: &AppHandle, log: &impl Fn(String)) {
+    let Some(ui) = app.get_webview("ui") else { return };
+    let Some(window) = app.get_window("main") else { return };
+    let dir = std::env::temp_dir().join("explore smoke");
+    let _ = std::fs::create_dir_all(&dir);
+    for i in 0..6 {
+        let file = dir.join(format!("page {i}.html"));
+        let _ = std::fs::write(&file, format!("<!doctype html><title>locale {i}</title><p>page {i}</p>"));
+        let Ok(url) = tauri::Url::from_file_path(&file) else { continue };
+        let before: Vec<String> = app.webviews().into_keys().collect();
+        match i {
+            3 => drop(window.maximize()),
+            4 => drop(window.unmaximize()),
+            5 => {
+                // Comme un double-clic sur un fichier quand Explore est réduit.
+                let _ = window.minimize();
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+            _ => {}
+        }
+        let _ = app.emit("deep-link", url.to_string());
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let pane = crate::script::eval_string(&ui, PANE).await;
+        let Some((_, tab)) = app.webviews().into_iter().find(|(l, _)| !before.contains(l)) else {
+            log(format!("placement {i}: aucune webview créée"));
+            continue;
+        };
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let at = tab.position().map(|p| p.to_logical::<f64>(scale));
+        let size = tab.size().map(|s| s.to_logical::<f64>(scale));
+        let seen = crate::script::eval_string(&tab, "innerWidth + 'x' + innerHeight + ' ' + document.visibilityState").await;
+        log(format!("placement {i}: emplacement {pane:?} ; webview {at:?} {size:?} ; page {seen:?}"));
+    }
+}
+
+const FAST_BYTES: usize = 300 * 1024 * 1024;
+
+/// Petit serveur de fichiers : /fast (300 Mo d'un coup) et /slow (1 Mo/s pendant 20 s).
+async fn serve_files(listener: tokio::net::TcpListener) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    while let Ok((mut stream, _)) = listener.accept().await {
+        tauri::async_runtime::spawn(async move {
+            let mut head = [0u8; 4096];
+            let n = stream.read(&mut head).await.unwrap_or(0);
+            let slow = String::from_utf8_lossy(&head[..n]).contains("/slow");
+            let total = if slow { 20 * 1024 * 1024 } else { FAST_BYTES };
+            let name = if slow { "slow" } else { "fast" };
+            let _ = stream
+                .write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename={name}.bin\r\nContent-Length: {total}\r\nConnection: close\r\n\r\n").as_bytes())
+                .await;
+            let chunk = vec![7u8; 1024 * 1024];
+            for _ in 0..total / chunk.len() {
+                if stream.write_all(&chunk).await.is_err() {
+                    return;
+                }
+                if slow {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            }
+            let _ = stream.shutdown().await;
+        });
+    }
+}
+
+/// Phase 3 : débit en direct (127.0.0.1, hors proxy) et par le proxy local, puis un téléchargement
+/// dont l'onglet est fermé en route.
+async fn downloads(app: &AppHandle, log: &impl Fn(String)) {
+    let Ok(listener) = tokio::net::TcpListener::bind("0.0.0.0:0").await else { return };
+    let Ok(port) = listener.local_addr().map(|a| a.port()) else { return };
+    tauri::async_runtime::spawn(serve_files(listener));
+    let lan = std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect("1.1.1.1:80").and_then(|_| s.local_addr()))
+        .map(|a| a.ip().to_string())
+        .unwrap_or_else(|_| "127.0.0.1".into());
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    app.listen_any("download", move |e| {
+        if !e.payload().contains("\"progressing\"") {
+            let _ = tx.send(e.payload().to_string());
+        }
+    });
+    for (id, host, path, close, wait) in [
+        ("direct", "127.0.0.1", "fast", false, 60),
+        ("proxy", lan.as_str(), "fast", false, 60),
+        ("ferme", lan.as_str(), "slow", true, 40),
+    ] {
+        let start = std::time::Instant::now();
+        let url = format!("http://{host}:{port}/{path}?{id}");
+        let r = crate::tabs::tab_open(app.clone(), app.state(), id.into(), url, false).await;
+        if close {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            crate::tabs::tab_close(app.state(), id.into());
+        }
+        let end = tokio::time::timeout(Duration::from_secs(wait), rx.recv()).await;
+        log(format!("download {id}: ouvert {r:?} ; fin {end:?} en {} ms", start.elapsed().as_millis()));
+    }
 }
 
 /// Capture l'onglet ouvert par l'interface (visible à l'écran), puis copie et enregistre l'image.
