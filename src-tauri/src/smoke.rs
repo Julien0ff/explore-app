@@ -63,7 +63,7 @@ pub fn spawn(app: &AppHandle) {
             tokio::time::sleep(Duration::from_secs(10)).await;
             ui(READ_UI);
             // Phase 3 : sans l'accueil du premier lancement, qui masque les pages.
-            ui(SKIP_WELCOME);
+            ui(&skip_welcome());
             tokio::time::sleep(Duration::from_secs(2)).await;
             log("fin".into());
             app.exit(0);
@@ -112,10 +112,14 @@ pub fn spawn(app: &AppHandle) {
 const SKIP_WELCOME: &str = r#"
 (() => {
   const s = JSON.parse(localStorage.getItem('explore:settings') || '{"state":{},"version":0}');
-  s.state = { ...s.state, onboarded: true, seenVersion: '99.0.0' };
+  s.state = { ...s.state, onboarded: true, seenVersion: '__VERSION__' };
   localStorage.setItem('explore:settings', JSON.stringify(s));
 })();
 "#;
+
+fn skip_welcome() -> String {
+    SKIP_WELCOME.replace("__VERSION__", env!("CARGO_PKG_VERSION"))
+}
 
 /// Emplacement que l'interface réserve à la page, en pixels logiques.
 const PANE: &str = "(() => { const r = document.querySelector('[data-web-pane]')?.getBoundingClientRect(); \
@@ -130,7 +134,7 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
     // L'accueil masque les pages : on le passe, puis on recharge l'interface.
     let screen = "document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160)";
     log(format!("écran: {:?}", crate::script::eval_string(&ui, screen).await));
-    let _ = ui.eval(SKIP_WELCOME);
+    let _ = ui.eval(skip_welcome());
     let _ = ui.eval("setTimeout(() => location.reload(), 200)");
     tokio::time::sleep(Duration::from_secs(5)).await;
     log(format!("écran: {:?}", crate::script::eval_string(&ui, screen).await));
