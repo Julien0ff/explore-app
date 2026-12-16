@@ -127,6 +127,13 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
     let Some(window) = app.get_window("main") else { return };
     let dir = std::env::temp_dir().join("explore smoke");
     let _ = std::fs::create_dir_all(&dir);
+    // L'accueil masque les pages : on le passe, puis on recharge l'interface.
+    let screen = "document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160)";
+    log(format!("écran: {:?}", crate::script::eval_string(&ui, screen).await));
+    let _ = ui.eval(SKIP_WELCOME);
+    let _ = ui.eval("setTimeout(() => location.reload(), 200)");
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    log(format!("écran: {:?}", crate::script::eval_string(&ui, screen).await));
     // Explore lancé par un double-clic sur une page (argument du programme).
     if let Some((_, tab)) = app.webviews().into_iter().find(|(l, _)| l.starts_with("tab-")) {
         log(format!("placement lancement: {}", measure(&ui, &window, &tab).await));
