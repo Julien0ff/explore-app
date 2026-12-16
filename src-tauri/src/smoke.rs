@@ -39,7 +39,7 @@ pub fn spawn(app: &AppHandle) {
             let _ = writeln!(f, "[{:>6} ms] {line}", start.elapsed().as_millis());
         }
     };
-    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down", "download", "download:progress", "tab:open", "tab:window"] {
+    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down", "download", "download:progress", "tab:open", "tab:window", "tab:request"] {
         let log = log.clone();
         app.listen_any(event, move |e| log(format!("{event} {}", e.payload())));
     }
@@ -181,7 +181,7 @@ async fn new_tab_links(tab: &tauri::Webview, log: &impl Fn(String)) {
     for url in ["https://example.org/lien", "https://github.com/login"] {
         log(format!("clic sur {url}"));
         let _ = tab.eval(format!(
-            "document.body.innerHTML = '<a target=_blank style=\"position:fixed;inset:0;background:#ccc\" href=\"{url}\">lien</a>'"
+            "window.clics = 0; document.onclick = (e) => (window.clics += e.isTrusted ? 1 : 100); document.body.innerHTML = '<a target=_blank style=\"position:fixed;inset:0;background:#ccc\" href=\"{url}\">lien</a>'"
         ));
         tokio::time::sleep(Duration::from_millis(800)).await;
         #[cfg(windows)]
@@ -192,6 +192,16 @@ async fn new_tab_links(tab: &tauri::Webview, log: &impl Fn(String)) {
             }
         }
         tokio::time::sleep(Duration::from_secs(4)).await;
+        log(format!("clics reçus : {:?}", crate::script::eval_string(tab, "window.clics + ' ' + location.href + ' ' + document.body.innerHTML.length").await));
+    }
+    // Même demande par script, depuis une page en ligne.
+    let _ = tab.navigate("https://example.org/".parse().expect("adresse"));
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    #[cfg(windows)]
+    for url in ["https://example.com/script", "https://github.com/login"] {
+        let open = serde_json::json!({ "expression": format!("String(window.open('{url}'))"), "userGesture": true });
+        log(format!("window.open {url} : {:?}", crate::capture::cdp(tab, "Runtime.evaluate", open, 8).await));
+        tokio::time::sleep(Duration::from_secs(3)).await;
     }
 }
 

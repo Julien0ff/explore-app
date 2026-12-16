@@ -555,6 +555,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         .on_new_window({
             let (app, id) = (app.clone(), id.clone());
             move |url, features| {
+                emit(&app, "tab:request", OpenRequest { url: url.to_string(), opener: id.clone() });
                 if let Some(combo) = url.as_str().strip_prefix("explore://shortcut/") {
                     emit(&app, "tab:shortcut", combo.to_string());
                 } else if url.scheme() == "explore" && url.host_str() == Some("password") {
