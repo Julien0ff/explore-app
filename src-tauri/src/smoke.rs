@@ -167,7 +167,7 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
             Some((_, tab)) => {
                 log(format!("placement {i}: {}", measure(&ui, &window, &tab).await));
                 if i == 7 {
-                    new_tab_links(&tab, log).await;
+                    new_tab_links(app, &tab.url().map(|u| u.to_string()).unwrap_or_default(), log).await;
                 }
             }
             None => log(format!("placement {i}: aucune webview créée")),
@@ -175,46 +175,42 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
     }
 }
 
-/// Demandes de nouvel onglet : lien target=_blank (vrai clic de souris) et `window.open`, depuis une
-/// page locale puis une page en ligne. Toutes doivent arriver à l'application (évènement tab:request),
-/// et s'ouvrir dans un onglet (tab:open) plutôt que dans une fenêtre à part.
+/// Vrai clic de souris sur un lien target=_blank, depuis une page locale et une page en ligne, chaque
+/// fois dans un onglet neuf et visible. La demande doit arriver à l'application (tab:request) et
+/// s'ouvrir dans un onglet (tab:open) plutôt que dans une fenêtre à part (tab:window).
 #[cfg(windows)]
-async fn new_tab_links(tab: &tauri::Webview, log: &impl Fn(String)) {
-    let local = tab.url().map(|u| u.to_string()).unwrap_or_default();
-    for page in [local.as_str(), "https://example.org/"] {
-        let Ok(url) = page.parse() else { continue };
-        let _ = tab.navigate(url);
-        tokio::time::sleep(Duration::from_secs(2)).await;
-        for url in ["https://example.com/lien", "https://github.com/login"] {
-            log(format!("clic sur {url} depuis {page}"));
-            let _ = tab.eval(format!(
-                "document.body.innerHTML = '<a target=_blank style=\"position:fixed;inset:0;background:#ccc\" href=\"{url}\">lien</a>'; \
-                 window.cible = ''; document.onclick = (e) => (window.cible = e.target.outerHTML)"
-            ));
-            tokio::time::sleep(Duration::from_millis(800)).await;
-            for kind in ["mousePressed", "mouseReleased"] {
-                let at = serde_json::json!({ "type": kind, "x": 100, "y": 100, "button": "left", "clickCount": 1 });
-                if let Err(e) = crate::capture::cdp(tab, "Input.dispatchMouseEvent", at, 5).await {
-                    log(format!("clic impossible : {e}"));
-                }
-            }
-            tokio::time::sleep(Duration::from_secs(3)).await;
-            log(format!("élément cliqué : {:?}", crate::script::eval_string(tab, "window.cible").await));
-        }
-        let open = serde_json::json!({ "expression": "String(window.open('https://example.com/script'))", "userGesture": true });
-        log(format!("window.open depuis {page} : {:?}", crate::capture::cdp(tab, "Runtime.evaluate", open, 8).await));
+async fn new_tab_links(app: &AppHandle, local: &str, log: &impl Fn(String)) {
+    for (page, url, rel) in [
+        ("https://example.org/", "https://example.com/lien", ""),
+        ("https://example.org/", "https://example.com/lien", "opener"),
+        ("https://example.org/", "https://github.com/login", ""),
+        (local, "https://example.com/lien", ""),
+        (local, "https://example.com/lien", "opener"),
+    ] {
+        let before: Vec<String> = app.webviews().into_keys().collect();
+        let _ = app.emit("deep-link", page);
         tokio::time::sleep(Duration::from_secs(3)).await;
-        // Fenêtres ouvertes à l'écran : il ne doit y avoir que celle d'Explore.
-        let windows = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-Command", "Get-Process | Where-Object MainWindowTitle | ForEach-Object { $_.ProcessName + ' : ' + $_.MainWindowTitle }"])
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).replace(['\r', '\n'], " | "));
-        log(format!("fenêtres : {windows:?}"));
+        let Some((_, tab)) = app.webviews().into_iter().find(|(l, _)| l.starts_with("tab-") && !before.contains(l)) else { continue };
+        log(format!("clic sur {url} (rel={rel}) depuis {page}"));
+        let _ = tab.eval(format!(
+            "document.body.innerHTML = '<a target=_blank rel=\"{rel}\" style=\"position:fixed;inset:0;background:#ccc\" href=\"{url}\">lien</a>'; \
+             window.vu = ''; addEventListener('click', (e) => setTimeout(() => {{ window.vu = e.target.tagName + ' annulé=' + e.defaultPrevented }}))"
+        ));
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        for kind in ["mouseMoved", "mousePressed", "mouseReleased"] {
+            let button = if kind == "mouseMoved" { "none" } else { "left" };
+            let at = serde_json::json!({ "type": kind, "x": 100, "y": 100, "button": button, "buttons": i32::from(kind == "mousePressed"), "clickCount": i32::from(kind != "mouseMoved") });
+            if let Err(e) = crate::capture::cdp(&tab, "Input.dispatchMouseEvent", at, 5).await {
+                log(format!("clic impossible : {e}"));
+            }
+        }
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        log(format!("clic : {:?}", crate::script::eval_string(&tab, "window.vu + ' ' + document.visibilityState").await));
     }
 }
 
 #[cfg(not(windows))]
-async fn new_tab_links(_tab: &tauri::Webview, _log: &impl Fn(String)) {}
+async fn new_tab_links(_app: &AppHandle, _local: &str, _log: &impl Fn(String)) {}
 
 async fn measure(ui: &tauri::Webview, window: &tauri::Window, tab: &tauri::Webview) -> String {
     let pane = crate::script::eval_string(ui, PANE).await;
