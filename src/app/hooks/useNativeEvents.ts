@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { native, on, isTauri } from '../native';
 import { useLibrary } from '../store/library';
+import { useProgress } from '../store/progress';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { entriesFor, offerKind, rememberPassword } from '../lib/passwords';
@@ -48,9 +49,11 @@ export function useNativeEvents() {
       on('tab:shortcut', (combo) => runShortcut(combo, t)),
       on('download', (d) => {
         library().trackDownload({ ...d, size: d.size ?? undefined });
+        if (d.state !== 'progressing') useProgress.getState().remove(d.url);
         if (d.state === 'progressing') useUi.getState().setPanel('downloads');
         if (d.state === 'completed') useUi.getState().notify(t(`Téléchargé : ${d.filename}`, `Downloaded: ${d.filename}`));
       }),
+      on('download:progress', ({ url, received, total }) => useProgress.getState().update(url, received, total)),
       on('deep-link', openLink),
       on('password:fill', ({ id, site }) => {
         if (!useSettings.getState().savePasswords) return;

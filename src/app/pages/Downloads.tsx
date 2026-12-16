@@ -20,6 +20,8 @@ import { useLibrary, type Download } from '../store/library';
 import { useSettings, useT } from '../store/settings';
 import { useTabs } from '../store/tabs';
 import { useUi } from '../store/ui';
+import { DownloadProgress } from '../components/DownloadProgress';
+import { formatSize } from '../lib/format';
 import { downloadedPdfViewer, hostOf } from '../lib/url';
 import { Empty, PageShell } from './PageShell';
 
@@ -34,17 +36,6 @@ const KINDS: [RegExp, typeof File][] = [
 
 function iconFor(name: string) {
   return KINDS.find(([re]) => re.test(name))?.[1] ?? File;
-}
-
-function formatSize(bytes: number, locale: string) {
-  const units = ['o', 'Ko', 'Mo', 'Go'];
-  let n = bytes;
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${n.toLocaleString(locale, { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
 }
 
 export default function DownloadsPage() {
@@ -112,7 +103,7 @@ export default function DownloadsPage() {
               const Icon = d.state === 'failed' ? Warning : d.state === 'progressing' ? DownloadSimple : iconFor(d.filename);
               const details = [
                 hostOf(d.url),
-                d.state === 'progressing' ? t('en cours…', 'downloading…') : d.state === 'failed' ? t('échec', 'failed') : d.size != null && formatSize(d.size, locale),
+                d.state === 'failed' ? t('échec', 'failed') : d.size != null && formatSize(d.size, locale),
                 new Date(d.startedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
               ].filter(Boolean);
               return (
@@ -123,11 +114,7 @@ export default function DownloadsPage() {
                   <button className="min-w-0 flex-1 text-left disabled:cursor-default" disabled={d.state !== 'completed' || !d.path} onClick={() => openFile(d)}>
                     <div className={`truncate ${d.state === 'failed' ? 'text-muted line-through' : 'text-fg'}`}>{d.filename || hostOf(d.url)}</div>
                     <div className="truncate text-xs text-faint">{details.join(' · ')}</div>
-                    {d.state === 'progressing' && (
-                      <div className="mt-1.5 h-0.5 overflow-hidden rounded bg-line">
-                        <div className="h-full w-1/3 animate-pulse bg-accent" />
-                      </div>
-                    )}
+                    {d.state === 'progressing' && <DownloadProgress url={d.url} />}
                   </button>
                   <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                     {/* Android : le fichier est dans Téléchargements, pas de dossier à montrer. */}

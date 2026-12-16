@@ -9,6 +9,7 @@ import { useUi } from '../store/ui';
 import { useShield } from '../hooks/useShield';
 
 import { downloadedPdfViewer, hostOf, isInternal } from '../lib/url';
+import { DownloadProgress } from './DownloadProgress';
 
 /** Les PDF s'ouvrent dans le lecteur d'Explore, le reste avec l'application du système. */
 function openDownload(path: string, filename: string) {
@@ -59,16 +60,11 @@ export function DownloadsList({ limit }: { limit?: number }) {
           </div>
           <button className="min-w-0 flex-1 text-left" disabled={d.state !== 'completed' || !d.path} onClick={() => d.path && openDownload(d.path, d.filename)}>
             <div className="truncate text-fg">{d.filename || hostOf(d.url)}</div>
-            <div className="text-xs text-faint">
-              {d.state === 'progressing'
-                ? t('En cours…', 'Downloading…')
-                : d.state === 'failed'
-                  ? t('Échec du téléchargement', 'Download failed')
-                  : `${hostOf(d.url)} · ${new Date(d.startedAt).toLocaleDateString()}`}
-            </div>
-            {d.state === 'progressing' && (
-              <div className="mt-1.5 h-0.5 overflow-hidden rounded bg-line">
-                <div className="h-full w-1/3 animate-pulse bg-accent" />
+            {d.state === 'progressing' ? (
+              <DownloadProgress url={d.url} />
+            ) : (
+              <div className="text-xs text-faint">
+                {d.state === 'failed' ? t('Échec du téléchargement', 'Download failed') : `${hostOf(d.url)} · ${new Date(d.startedAt).toLocaleDateString()}`}
               </div>
             )}
           </button>

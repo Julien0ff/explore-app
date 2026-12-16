@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, State, Url, Webview,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Rect, State, Url, Webview,
     WebviewBuilder, WebviewUrl,
 };
 
@@ -19,14 +19,83 @@ struct Tab {
     visible: bool,
 }
 
+/// Téléchargements en cours, par onglet.
+#[derive(Default)]
+struct Downloads(HashMap<String, usize>);
+
+impl Downloads {
+    fn start(&mut self, id: &str) {
+        *self.0.entry(id.to_string()).or_default() += 1;
+    }
+
+    /// Un téléchargement de l'onglet est terminé. Vrai s'il n'en reste aucun.
+    fn finish(&mut self, id: &str) -> bool {
+        match self.0.get_mut(id) {
+            Some(n) if *n > 1 => {
+                *n -= 1;
+                false
+            }
+            _ => {
+                self.0.remove(id);
+                true
+            }
+        }
+    }
+
+    fn busy(&self, id: &str) -> bool {
+        self.0.contains_key(id)
+    }
+}
+
+/// Dernière disposition demandée par l'interface.
+#[derive(Default)]
+struct Layout {
+    visible: Vec<TabRect>,
+    scale: f64,
+}
+
+// Ordre de verrouillage : `tabs` puis `layout` ; `downloads` puis `closing`.
 pub struct Tabs {
     tabs: Mutex<HashMap<String, Tab>>,
+    layout: Mutex<Layout>,
+    downloads: Mutex<Downloads>,
+    /// Onglets fermés ou mis en veille pendant un téléchargement : détruire la webview le couperait
+    /// sans prévenir. Elle reste masquée, et se ferme quand le fichier est arrivé.
+    closing: Mutex<HashMap<String, Webview>>,
     pub(crate) proxy: Url,
 }
 
 impl Tabs {
     pub fn new(proxy: Url) -> Self {
-        Self { tabs: Mutex::new(HashMap::new()), proxy }
+        Self { tabs: Default::default(), layout: Default::default(), downloads: Default::default(), closing: Default::default(), proxy }
+    }
+
+    /// Enregistre la webview d'un onglet, tout de suite à sa place. L'interface a pu demander cette
+    /// place pendant la création (longue sous Windows) ; sans cela, l'onglet restait en 1×1 dans le coin.
+    fn insert(&self, id: String, webview: Webview) {
+        let mut tabs = self.tabs.lock();
+        let layout = self.layout.lock();
+        let rect = layout.visible.iter().find(|r| r.id == id);
+        if let Some(rect) = rect {
+            place(&webview, rect, layout.scale);
+            let _ = webview.show();
+        }
+        tabs.insert(id, Tab { webview, visible: rect.is_some() });
+    }
+
+    /// Fin d'un téléchargement : ferme la webview qui n'attendait plus que lui.
+    fn download_finished(&self, id: &str) {
+        let mut downloads = self.downloads.lock();
+        if !downloads.finish(id) {
+            return;
+        }
+        if let Some(webview) = self.closing.lock().remove(id) {
+            // Pas depuis l'évènement de cette même webview : elle serait détruite pendant son appel.
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                let _ = webview.close();
+            });
+        }
     }
 
     pub fn webview(&self, id: &str) -> Option<Webview> {
@@ -370,6 +439,14 @@ fn is_auth_popup(url: &Url) -> bool {
     }) || url.path().contains("/oauth2/authorize") || url.path().contains("/oauth/authorize")
 }
 
+/// Faut-il ouvrir une vraie fenêtre séparée ? Seulement pour une connexion que le site ouvre en
+/// fenêtre (taille précisée) : elle répond par `window.opener`. Un simple lien vers la même adresse
+/// va dans un onglet, sinon il s'affichait dans un coin de l'écran, hors d'Explore.
+/// WebKit ne donne pas toujours la taille : on s'en tient alors à l'adresse.
+fn wants_popup(url: &Url, sized: bool) -> bool {
+    is_auth_popup(url) && (sized || cfg!(not(windows)))
+}
+
 fn label(id: &str) -> String {
     let clean: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
     format!("tab-{clean}")
@@ -416,6 +493,17 @@ fn filename_from(url: &Url, suggested: &Path) -> String {
 pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: String, private: bool) -> Result<(), String> {
     let url = Url::parse(&url).map_err(|e| e.to_string())?;
     let window = app.get_window("main").ok_or("fenêtre introuvable")?;
+
+    // Onglet réveillé alors que son téléchargement continue : sa webview existe encore.
+    let kept = tabs.closing.lock().remove(&id);
+    if let Some(webview) = kept {
+        if webview.url().ok().as_ref() != Some(&url) {
+            webview.navigate(url.clone()).map_err(|e| e.to_string())?;
+        }
+        tabs.insert(id.clone(), webview);
+        emit(&app, "tab:loaded", TabPayload { id, url: Some(url.to_string()), title: None });
+        return Ok(());
+    }
 
     let mut builder = WebviewBuilder::new(label(&id), WebviewUrl::External(url))
         .proxy_url(tabs.proxy.clone())
@@ -466,14 +554,14 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         })
         .on_new_window({
             let (app, id) = (app.clone(), id.clone());
-            move |url, _| {
+            move |url, features| {
                 if let Some(combo) = url.as_str().strip_prefix("explore://shortcut/") {
                     emit(&app, "tab:shortcut", combo.to_string());
                 } else if url.scheme() == "explore" && url.host_str() == Some("password") {
                     if let Some(webview) = app.state::<Tabs>().webview(&id) {
                         password_request(&app, &id, &webview, &url);
                     }
-                } else if is_auth_popup(&url) {
+                } else if wants_popup(&url, features.size().is_some()) {
                     // Vraie fenêtre liée à la page : elle garde `window.opener` pour renvoyer
                     // le résultat de la connexion (sinon « Se connecter avec Google » échoue).
                     return NewWindowResponse::Allow;
@@ -484,13 +572,14 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
             }
         })
         .on_download({
-            let app = app.clone();
+            let (app, id) = (app.clone(), id.clone());
             move |_, event| {
                 match event {
                     DownloadEvent::Requested { url, destination } => {
                         let dir = app.path().download_dir().unwrap_or_else(|_| std::env::temp_dir());
                         let filename = filename_from(&url, destination);
                         *destination = unique_path(&dir, &filename);
+                        app.state::<Tabs>().downloads.lock().start(&id);
                         emit(&app, "download", DownloadPayload {
                             url: url.to_string(),
                             path: Some(destination.to_string_lossy().into()),
@@ -513,6 +602,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
                             state: if success { "completed" } else { "failed" },
                             size,
                         });
+                        app.state::<Tabs>().download_finished(&id);
                     }
                     _ => {}
                 }
@@ -536,7 +626,9 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
         .add_child(builder, LogicalPosition::new(0.0, 0.0), LogicalSize::new(1.0, 1.0))
         .map_err(|e| e.to_string())?;
     let _ = webview.hide();
-    tabs.tabs.lock().insert(id, Tab { webview, visible: false });
+    #[cfg(windows)]
+    watch_progress(&app, &webview);
+    tabs.insert(id, webview);
     Ok(())
 }
 
@@ -550,9 +642,72 @@ pub fn tab_navigate(tabs: State<Tabs>, id: String, url: String) -> Result<(), St
 
 #[tauri::command]
 pub fn tab_close(tabs: State<Tabs>, id: String) {
-    if let Some(tab) = tabs.tabs.lock().remove(&id) {
-        let _ = tab.webview.close();
+    let Some(Tab { webview, .. }) = tabs.tabs.lock().remove(&id) else { return };
+    let downloads = tabs.downloads.lock();
+    if downloads.busy(&id) {
+        let _ = webview.hide();
+        let _ = webview.eval("document.querySelectorAll('video,audio').forEach((m) => m.pause())");
+        tabs.closing.lock().insert(id, webview);
+    } else {
+        let _ = webview.close();
     }
+}
+
+#[cfg(windows)]
+#[derive(Clone, Serialize)]
+struct ProgressPayload {
+    url: String,
+    received: i64,
+    /// Taille totale, si le serveur l'annonce.
+    total: Option<i64>,
+}
+
+/// Avancement des téléchargements (WebView2) : octets reçus, deux fois par seconde au plus.
+#[cfg(windows)]
+fn watch_progress(app: &AppHandle, webview: &Webview) {
+    use std::time::{Duration, Instant};
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_4;
+    use webview2_com::{take_pwstr, BytesReceivedChangedEventHandler, DownloadStartingEventHandler};
+    use windows::core::{Interface, PWSTR};
+
+    let app = app.clone();
+    let _ = webview.with_webview(move |w| {
+        let watch = || -> windows::core::Result<()> {
+            let core: ICoreWebView2_4 = unsafe { w.controller().CoreWebView2() }?.cast()?;
+            let handler = DownloadStartingEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let operation = unsafe { args.DownloadOperation() }?;
+                let mut uri = PWSTR::null();
+                unsafe { operation.Uri(&mut uri) }?;
+                // Même écriture de l'adresse que l'évènement `download`.
+                let uri = take_pwstr(uri);
+                let url = Url::parse(&uri).map(|u| u.to_string()).unwrap_or(uri);
+                let app = app.clone();
+                let mut last: Option<Instant> = None;
+                let progress = BytesReceivedChangedEventHandler::create(Box::new(move |operation, _| {
+                    let Some(operation) = operation else { return Ok(()) };
+                    if last.is_some_and(|t| t.elapsed() < Duration::from_millis(500)) {
+                        return Ok(());
+                    }
+                    last = Some(Instant::now());
+                    let (mut received, mut total) = (0, 0);
+                    unsafe {
+                        operation.BytesReceived(&mut received)?;
+                        operation.TotalBytesToReceive(&mut total)?;
+                    }
+                    emit(&app, "download:progress", ProgressPayload { url: url.clone(), received, total: (total > 0).then_some(total) });
+                    Ok(())
+                }));
+                let mut token = 0;
+                unsafe { operation.add_BytesReceivedChanged(&progress, &mut token) }
+            }));
+            let mut token = 0;
+            unsafe { core.add_DownloadStarting(&handler, &mut token) }
+        };
+        if let Err(e) = watch() {
+            log::error!("avancement des téléchargements : {e}");
+        }
+    });
 }
 
 #[tauri::command]
@@ -569,17 +724,34 @@ pub struct TabRect {
     height: f64,
 }
 
+/// Place une webview. `scale` : pixels physiques par pixel de l'interface. Sous Windows il faut
+/// convertir nous-mêmes : la taille du texte réglée dans Windows agrandit l'interface, et Tauri ne
+/// compte que l'échelle de l'écran ; la page se retrouvait décalée et trop petite.
+fn place(webview: &Webview, r: &TabRect, scale: f64) {
+    let (width, height) = (r.width.max(1.0), r.height.max(1.0));
+    let bounds = if cfg!(windows) && scale > 0.0 {
+        let (x, y, width, height) = physical(r.x, r.y, width, height, scale);
+        Rect { position: PhysicalPosition::new(x, y).into(), size: PhysicalSize::new(width, height).into() }
+    } else {
+        Rect { position: LogicalPosition::new(r.x, r.y).into(), size: LogicalSize::new(width, height).into() }
+    };
+    let _ = webview.set_bounds(bounds);
+}
+
+/// Les bords sont arrondis, pas la taille : pas de liseré d'un pixel entre la page et l'interface.
+fn physical(x: f64, y: f64, width: f64, height: f64, scale: f64) -> (i32, i32, u32, u32) {
+    let px = |v: f64| (v * scale).round() as i32;
+    (px(x), px(y), (px(x + width) - px(x)).max(1) as u32, (px(y + height) - px(y)).max(1) as u32)
+}
+
 /// Affiche les onglets listés aux positions données et masque tous les autres.
 #[tauri::command]
-pub fn tabs_layout(tabs: State<Tabs>, visible: Vec<TabRect>) {
+pub fn tabs_layout(tabs: State<Tabs>, visible: Vec<TabRect>, scale: f64) {
     let mut guard = tabs.tabs.lock();
     for (id, tab) in guard.iter_mut() {
         match visible.iter().find(|r| &r.id == id) {
             Some(r) => {
-                let _ = tab.webview.set_bounds(Rect {
-                    position: LogicalPosition::new(r.x, r.y).into(),
-                    size: LogicalSize::new(r.width.max(1.0), r.height.max(1.0)).into(),
-                });
+                place(&tab.webview, r, scale);
                 if !tab.visible {
                     let _ = tab.webview.show();
                     tab.visible = true;
@@ -592,6 +764,7 @@ pub fn tabs_layout(tabs: State<Tabs>, visible: Vec<TabRect>) {
             None => {}
         }
     }
+    *tabs.layout.lock() = Layout { visible, scale };
 }
 
 #[derive(Deserialize)]
@@ -705,6 +878,35 @@ mod tests {
         assert!(!p("https://evil-accounts.google.com.io/"));
         assert!(!p("http://accounts.google.com/"));
         assert!(!p("https://ads.example.com/popup"));
+    }
+
+    #[test]
+    fn plain_links_to_login_pages_open_in_a_tab_on_windows() {
+        let login = Url::parse("https://github.com/login").unwrap();
+        assert!(wants_popup(&login, true));
+        assert_eq!(wants_popup(&login, false), cfg!(not(windows)));
+        assert!(!wants_popup(&Url::parse("https://example.com/").unwrap(), true));
+    }
+
+    #[test]
+    fn a_tab_stays_busy_until_its_last_download() {
+        let mut d = Downloads::default();
+        assert!(!d.busy("a"));
+        d.start("a");
+        d.start("a");
+        d.start("b");
+        assert!(!d.finish("a"));
+        assert!(d.busy("a"));
+        assert!(d.finish("a"));
+        assert!(!d.busy("a"));
+        assert!(d.busy("b"));
+    }
+
+    #[test]
+    fn physical_bounds_follow_the_interface_scale() {
+        assert_eq!(physical(232.0, 45.0, 796.0, 734.0, 1.0), (232, 45, 796, 734));
+        // Écran à 125 % et texte à 120 % : 1,5 pixel physique par pixel de l'interface.
+        assert_eq!(physical(232.0, 45.0, 796.0, 734.0, 1.5), (348, 68, 1194, 1101));
     }
 
     #[test]

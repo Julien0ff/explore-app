@@ -35,7 +35,7 @@ const desktopTabs = {
   navigate: (id: string, url: string) => call<void>('tab_navigate', { id, url }),
   close: (id: string) => call<void>('tab_close', { id }),
   url: (id: string) => call<string | null>('tab_url', { id }, null),
-  layout: (visible: TabRect[]) => call<void>('tabs_layout', { visible }),
+  layout: (visible: TabRect[]) => call<void>('tabs_layout', { visible, scale: window.devicePixelRatio }),
   action: (id: string, action: TabAction) => call<void>('tab_action', { id, action }),
   clearData: () => call<void>('clear_browsing_data'),
   fill: (id: string, site: string, username: string, password: string) => call<void>('tab_fill', { id, site, username, password }),
@@ -163,6 +163,8 @@ export type NativeEvents = {
   'tab:open': { url: string; opener: string };
   'tab:shortcut': string;
   download: { url: string; path?: string; filename: string; state: 'progressing' | 'completed' | 'failed'; size?: number | null };
+  /** Windows : avancement d'un téléchargement, deux fois par seconde au plus. */
+  'download:progress': { url: string; received: number; total: number | null };
   'shield:stats': number;
   /** Mobile : la liste distante du bouclier vient d'arriver, à renvoyer au plugin. */
   'shield:list': null;
