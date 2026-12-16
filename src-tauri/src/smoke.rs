@@ -62,6 +62,8 @@ pub fn spawn(app: &AppHandle) {
             log("phase 2 : onglet restauré".into());
             tokio::time::sleep(Duration::from_secs(10)).await;
             ui(READ_UI);
+            // Phase 3 : sans l'accueil du premier lancement, qui masque les pages.
+            ui(SKIP_WELCOME);
             tokio::time::sleep(Duration::from_secs(2)).await;
             log("fin".into());
             app.exit(0);
@@ -107,6 +109,14 @@ pub fn spawn(app: &AppHandle) {
     });
 }
 
+const SKIP_WELCOME: &str = r#"
+(() => {
+  const s = JSON.parse(localStorage.getItem('explore:settings') || '{"state":{},"version":0}');
+  s.state = { ...s.state, onboarded: true, seenVersion: '99.0.0' };
+  localStorage.setItem('explore:settings', JSON.stringify(s));
+})();
+"#;
+
 /// Emplacement que l'interface réserve à la page, en pixels logiques.
 const PANE: &str = "(() => { const r = document.querySelector('[data-web-pane]')?.getBoundingClientRect(); \
  return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(',') : 'aucun'; })()";
@@ -117,36 +127,45 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
     let Some(window) = app.get_window("main") else { return };
     let dir = std::env::temp_dir().join("explore smoke");
     let _ = std::fs::create_dir_all(&dir);
-    for i in 0..6 {
+    // Explore lancé par un double-clic sur une page (argument du programme).
+    if let Some((_, tab)) = app.webviews().into_iter().find(|(l, _)| l.starts_with("tab-")) {
+        log(format!("placement lancement: {}", measure(&ui, &window, &tab).await));
+    }
+    for i in 0..8 {
         let file = dir.join(format!("page {i}.html"));
         let _ = std::fs::write(&file, format!("<!doctype html><title>locale {i}</title><p>page {i}</p>"));
-        let Ok(url) = tauri::Url::from_file_path(&file) else { continue };
         let before: Vec<String> = app.webviews().into_keys().collect();
         match i {
             3 => drop(window.maximize()),
             4 => drop(window.unmaximize()),
             5 => {
-                // Comme un double-clic sur un fichier quand Explore est réduit.
                 let _ = window.minimize();
                 tokio::time::sleep(Duration::from_secs(2)).await;
-                let _ = window.unminimize();
-                let _ = window.set_focus();
             }
             _ => {}
         }
-        let _ = app.emit("deep-link", url.to_string());
+        if i < 6 {
+            // Double-clic quand Explore est déjà ouvert : une seconde instance transmet le fichier.
+            let Ok(exe) = std::env::current_exe() else { return };
+            let _ = std::process::Command::new(exe).arg(&file).env_remove("EXPLORE_SMOKE").spawn();
+        } else if let Ok(url) = tauri::Url::from_file_path(&file) {
+            let _ = app.emit("deep-link", url.to_string());
+        }
         tokio::time::sleep(Duration::from_secs(5)).await;
-        let pane = crate::script::eval_string(&ui, PANE).await;
-        let Some((_, tab)) = app.webviews().into_iter().find(|(l, _)| !before.contains(l)) else {
-            log(format!("placement {i}: aucune webview créée"));
-            continue;
-        };
-        let scale = window.scale_factor().unwrap_or(1.0);
-        let at = tab.position().map(|p| p.to_logical::<f64>(scale));
-        let size = tab.size().map(|s| s.to_logical::<f64>(scale));
-        let seen = crate::script::eval_string(&tab, "innerWidth + 'x' + innerHeight + ' ' + document.visibilityState").await;
-        log(format!("placement {i}: emplacement {pane:?} ; webview {at:?} {size:?} ; page {seen:?}"));
+        match app.webviews().into_iter().find(|(l, _)| l.starts_with("tab-") && !before.contains(l)) {
+            Some((_, tab)) => log(format!("placement {i}: {}", measure(&ui, &window, &tab).await)),
+            None => log(format!("placement {i}: aucune webview créée")),
+        }
     }
+}
+
+async fn measure(ui: &tauri::Webview, window: &tauri::Window, tab: &tauri::Webview) -> String {
+    let pane = crate::script::eval_string(ui, PANE).await;
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let at = tab.position().map(|p| p.to_logical::<f64>(scale));
+    let size = tab.size().map(|s| s.to_logical::<f64>(scale));
+    let seen = crate::script::eval_string(tab, "innerWidth + 'x' + innerHeight + ' ' + document.visibilityState").await;
+    format!("emplacement {pane:?} ; webview {at:?} {size:?} ; page {seen:?}")
 }
 
 const FAST_BYTES: usize = 300 * 1024 * 1024;
