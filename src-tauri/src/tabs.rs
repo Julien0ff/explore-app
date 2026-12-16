@@ -564,6 +564,7 @@ pub async fn tab_open(app: AppHandle, tabs: State<'_, Tabs>, id: String, url: St
                 } else if wants_popup(&url, features.size().is_some()) {
                     // Vraie fenêtre liée à la page : elle garde `window.opener` pour renvoyer
                     // le résultat de la connexion (sinon « Se connecter avec Google » échoue).
+                    emit(&app, "tab:window", OpenRequest { url: url.to_string(), opener: id.clone() });
                     return NewWindowResponse::Allow;
                 } else {
                     emit(&app, "tab:open", OpenRequest { url: url.to_string(), opener: id.clone() });

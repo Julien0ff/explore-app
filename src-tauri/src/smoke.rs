@@ -39,7 +39,7 @@ pub fn spawn(app: &AppHandle) {
             let _ = writeln!(f, "[{:>6} ms] {line}", start.elapsed().as_millis());
         }
     };
-    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down", "download", "download:progress", "tab:open"] {
+    for event in ["tab:loading", "tab:loaded", "tab:title", "smoke:ui", "smoke:net", "vpn:down", "download", "download:progress", "tab:open", "tab:window"] {
         let log = log.clone();
         app.listen_any(event, move |e| log(format!("{event} {}", e.payload())));
     }
@@ -131,6 +131,10 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
     let Some(window) = app.get_window("main") else { return };
     let dir = std::env::temp_dir().join("explore smoke");
     let _ = std::fs::create_dir_all(&dir);
+    // Page passée au lancement (double-clic) : mesurée avant tout rechargement de l'interface.
+    for (label, tab) in app.webviews().into_iter().filter(|(l, _)| l.starts_with("tab-")) {
+        log(format!("placement lancement {label} {:?}: {}", tab.url().map(|u| u.to_string()), measure(&ui, &window, &tab).await));
+    }
     // L'accueil masque les pages : on le passe, puis on recharge l'interface.
     let screen = "document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160)";
     log(format!("écran: {:?}", crate::script::eval_string(&ui, screen).await));
@@ -138,10 +142,6 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
     let _ = ui.eval("setTimeout(() => location.reload(), 200)");
     tokio::time::sleep(Duration::from_secs(5)).await;
     log(format!("écran: {:?}", crate::script::eval_string(&ui, screen).await));
-    // Explore lancé par un double-clic sur une page (argument du programme).
-    if let Some((_, tab)) = app.webviews().into_iter().find(|(l, _)| l.starts_with("tab-")) {
-        log(format!("placement lancement: {}", measure(&ui, &window, &tab).await));
-    }
     for i in 0..8 {
         let file = dir.join(format!("page {i}.html"));
         let _ = std::fs::write(&file, format!("<!doctype html><title>locale {i}</title><p>page {i}</p>"));
@@ -172,7 +172,7 @@ async fn placement(app: &AppHandle, log: &impl Fn(String)) {
                     let click = "const a = document.createElement('a'); a.href = 'https://github.com/login'; a.target = '_blank'; document.body.append(a); a.click()";
                     // Comme un vrai clic : sans geste de l'utilisateur, WebView2 bloque l'ouverture.
                     #[cfg(windows)]
-                    let _ = crate::capture::cdp(&tab, "Runtime.evaluate", serde_json::json!({ "expression": click, "userGesture": true }), 5).await;
+                    log(format!("clic: {:?}", crate::capture::cdp(&tab, "Runtime.evaluate", serde_json::json!({ "expression": click, "userGesture": true }), 5).await));
                     #[cfg(not(windows))]
                     let _ = tab.eval(click);
                     tokio::time::sleep(Duration::from_secs(4)).await;
