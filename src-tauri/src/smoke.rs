@@ -186,6 +186,8 @@ async fn new_tab_links(app: &AppHandle, local: &str, log: &impl Fn(String)) {
         ("https://example.org/", "https://github.com/login", ""),
         (local, "https://example.com/lien", ""),
         (local, "https://example.com/lien", "opener"),
+        // Ctrl+clic (voir `modifiers`).
+        ("https://example.org/", "https://example.com/ctrl", ""),
     ] {
         let before: Vec<String> = app.webviews().into_keys().collect();
         let _ = app.emit("deep-link", page);
@@ -199,7 +201,7 @@ async fn new_tab_links(app: &AppHandle, local: &str, log: &impl Fn(String)) {
         tokio::time::sleep(Duration::from_millis(800)).await;
         for kind in ["mouseMoved", "mousePressed", "mouseReleased"] {
             let button = if kind == "mouseMoved" { "none" } else { "left" };
-            let at = serde_json::json!({ "type": kind, "x": 100, "y": 100, "button": button, "buttons": i32::from(kind == "mousePressed"), "clickCount": i32::from(kind != "mouseMoved") });
+            let at = serde_json::json!({ "type": kind, "x": 100, "y": 100, "button": button, "buttons": i32::from(kind == "mousePressed"), "clickCount": i32::from(kind != "mouseMoved"), "modifiers": if url.ends_with("/ctrl") { 2 } else { 0 } });
             if let Err(e) = crate::capture::cdp(&tab, "Input.dispatchMouseEvent", at, 5).await {
                 log(format!("clic impossible : {e}"));
             }

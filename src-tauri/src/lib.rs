@@ -147,7 +147,9 @@ fn run_desktop() {
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(tauri_plugin_opener::init())
+        // Sans son script de page : injecté dans chaque onglet, il annulait les clics sur les liens
+        // target=_blank (et les Ctrl+clic) pour les ouvrir hors d'Explore, ce que les onglets n'ont pas le droit de faire.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())

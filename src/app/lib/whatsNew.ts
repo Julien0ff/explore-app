@@ -11,13 +11,13 @@ export const WHATS_NEW: Record<string, Notes> = {
       'Windows : les pages remplissent bien leur cadre quand la taille du texte de Windows est agrandie, au lieu de s’ouvrir dans un coin.',
       'Téléchargements : fermer un onglet ou sa mise en veille n’interrompt plus le fichier en cours.',
       'Windows : la taille reçue et la vitesse s’affichent pendant le téléchargement.',
-      'Windows : un lien vers une page de connexion s’ouvre dans un onglet, plus dans une petite fenêtre à part.',
+      'Ordinateur : les liens qui s’ouvrent dans un nouvel onglet fonctionnent de nouveau, Ctrl+clic compris.',
     ],
     en: [
       'Windows: pages fill their frame when Windows text size is enlarged, instead of opening in a corner.',
       'Downloads: closing a tab or putting it to sleep no longer interrupts the file.',
       'Windows: downloaded size and speed show while a file is downloading.',
-      'Windows: a link to a sign-in page opens in a tab, no longer in a small separate window.',
+      'Computer: links that open in a new tab work again, Ctrl+click included.',
     ],
   },
   '2.4.5': {
